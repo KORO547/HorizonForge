@@ -1,3 +1,4 @@
+import os
 import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd
@@ -7,7 +8,7 @@ from datetime import datetime
 DB_PARAMS = {
     "dbname": "horizonforge",
     "user": "horizonforge",
-    "password": "horizon123",
+    "password": os.getenv("HORIZONFORGE_DB_PASSWORD", ""),
     "host": "localhost",
     "port": "5432"
 }

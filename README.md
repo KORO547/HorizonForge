@@ -1,86 +1,103 @@
-import streamlit as st
-import pandas as pd
-from datetime import datetime
-import joblib
+# HorizonForge
 
-st.set_page_config(page_title="HorizonForge", layout="wide", page_icon="🌍")
-st.title("🌍 HorizonForge - Global Market Forecast")
-st.caption(f"Last update: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Automation: every hour")
+A personal research project: can machine learning pick US stocks (and crypto) that beat the market?
+Built in Python with LightGBM, pandas and scikit-learn, with a Streamlit dashboard and a PostgreSQL/SQLite data layer.
 
-# ====================== CURRENT SIGNALS ======================
-st.subheader("📈 Current Signals (6h horizon)")
+**Short answer after an honest test: not yet.** This README explains how I found out — including how my own
+first results turned out to be wrong.
 
-col1, col2, col3 = st.columns(3)
+## What it does
 
-with col1:
-    st.metric("BTC/USDT", "DOWN", "Imbalance: 0.000")
-with col2:
-    st.metric("ETH/USDT", "DOWN", "Imbalance: 0.000")
-with col3:
-    st.metric("SOL/USDT", "NEUTRAL", "Imbalance: -0.097")
+- **Data:** daily prices for ~185 US stocks (10 years, via `yfinance`), hourly crypto candles (via `ccxt`),
+  macro and energy series.
+- **Features:** returns over 1–20 days, RSI, MACD, Bollinger position, ATR, distance to EMAs, volatility,
+  volume ratio, market-relative returns and cross-sectional ranks.
+- **Model:** LightGBM classifier — will a stock beat the median stock over the next *H* days?
+- **Portfolio:** buy the top-20 predicted stocks, rebalance daily / weekly / monthly, optional "buffer"
+  (keep a holding until it drops out of the top-40) to cut turnover.
+- **Dashboard:** Streamlit app (`src/dashboard/app.py`).
 
-# ====================== TOP SIGNALS FROM GLOBAL MODEL ======================
-st.subheader("🔥 Top Signals Today (Global Model with Climate)")
+## The mistake and the fix
 
-# Здесь пока заглушка, потом заменим на реальные данные из модели
-top_signals = pd.DataFrame({
-    "Ticker": ["DG", "V", "ASML", "DHR", "TTWO", "ENPH", "XYL"],
-    "Probability": [0.68, 0.62, 0.61, 0.59, 0.58, 0.57, 0.56],
-    "Signal": ["Strong Buy", "Buy", "Buy", "Buy", "Buy", "Buy", "Buy"],
-    "Theme": ["Retail", "Finance", "Semiconductors", "Healthcare", "Gaming", "Green Energy", "Water"]
-})
+My first version reported **AUC 0.738** and a **+112% walk-forward return**. Those numbers were not real:
 
-st.dataframe(top_signals, use_container_width=True, hide_index=True)
+1. Some evaluation was done on data the model had already been trained on (in-sample).
+2. `TimeSeriesSplit` ran on a panel sorted *by ticker*, not by date — so "future" rows of one stock ended up in
+   the training set for another. Classic look-ahead leakage.
+3. The "climate features" were hard-coded constants, so they carried no information.
 
-# ====================== CLIMATE SITUATION ======================
-st.subheader("🌡️ Current Climate Situation")
+So I rewrote the evaluation from scratch: [`src/backtest/honest_backtest.py`](src/backtest/honest_backtest.py).
 
-col4, col5, col6, col7 = st.columns(4)
+- Features use only data known at the close of day *t*.
+- The model is retrained **every month on a rolling 3-year window of the past only**.
+- **Purging:** a training example is used only if its label period ended before the test month starts.
+- Returns are computed day by day, positions picked at close *t* earn close *t+1* / close *t* − 1.
+- **0.1% commission per side**, compared against SPY and an equal-weight portfolio of the whole universe.
 
-with col4:
-    st.metric("Global Temp Anomaly", "+0.75°C", "Moderately elevated")
-with col5:
-    st.metric("US Temp Anomaly", "+1.75°C", "Elevated")
-with col6:
-    st.metric("Drought Index", "0.65 / 7.0", "Low")
-with col7:
-    st.metric("Precipitation", "+2.26", "Excess (flood risk)")
+## Honest results (Sep 2019 – Nov 2026, 183 stocks)
 
-st.info("**Overall Climate Background: Moderately Negative** — Elevated temperature + excess precipitation may pressure agriculture and increase energy demand.")
+![Equity curves](docs/honest_backtest_equity.png)
 
-# ====================== MACRO & RISK OVERVIEW ======================
-st.subheader("⚠️ Macro & Risk Overview")
+| Strategy | CAGR | Sharpe | Max drawdown | Costs / year |
+|---|---:|---:|---:|---:|
+| Daily top-20 | −13.6% | −0.41 | −73.8% | 36.7% |
+| Daily top-20, *before costs* | 24.7% | 0.95 | −43.3% | — |
+| Weekly top-20, buffer 40 (best) | 11.5% | 0.53 | −48.8% | 5.8% |
+| Monthly top-20, buffer 40 | 9.5% | 0.46 | −49.1% | 1.7% |
+| SPY buy & hold | 15.0% | 0.81 | −33.7% | — |
+| Equal-weight universe | 18.0% | 0.91 | −36.8% | — |
 
-col8, col9 = st.columns(2)
+Prediction quality (out of sample):
 
-with col8:
-    st.write("**Key Risks**")
-    st.write("- Elevated US temperature → higher energy consumption")
-    st.write("- Excess rainfall → potential flooding in agriculture regions")
-    st.write("- Geopolitical tensions (ongoing)")
+| Horizon | AUC | Rank IC | t-stat |
+|---|---:|---:|---:|
+| 1 day | 0.508 | 0.014 | 3.1 |
+| 5 days | 0.499 | 0.006 | 0.7 |
+| 20 days | 0.494 | −0.010 | −0.6 |
 
-with col9:
-    st.write("**Opportunities**")
-    st.write("- Green energy & water technology companies")
-    st.write("- Defensive sectors (utilities, healthcare)")
-    st.write("- Companies resilient to extreme weather")
+**Reading:** the only statistically real signal is a 1-day reversal effect, and trading costs eat all of it.
+At 5 and 20 days the model has no skill. Every model variant underperforms simply holding SPY or the
+equal-weight portfolio.
 
-# ====================== FOOTER ======================
-st.caption("HorizonForge — Global Multi-Market Alpha Prediction System | Combining Technical Analysis, Market Dependencies & Climate Factors")
+Known limitations: survivorship bias (today's ticker list — it flatters results), execution at the close,
+no slippage.
 
-with st.sidebar:
-    st.header("About HorizonForge")
-    st.write("186 stocks + Crypto + Climate-aware AI model")
-    st.write("Current Model AUC: **0.738**")
-    st.write("Last Walk-Forward Return: **+112%** (drawdown -8.8%)")
-    
-    st.markdown("---")
-    st.write("**Themes monitored:**")
-    st.write("• Agriculture & Fertilizers")
-    st.write("• Water & Desalination")
-    st.write("• Green Energy & Ecology")
-    st.write("• Telecom")
-    st.write("• Energy & Oil")
-    
-    if st.button("🔄 Refresh All Data"):
-        st.rerun()
+## What I learned
+
+- Validation design matters more than model choice — a leaky split can make noise look like a 0.74 AUC.
+- Always compare against a dumb baseline (SPY, equal weight) and include costs.
+- Price-only technical features on large US stocks are very close to fully priced in.
+
+**Next ideas:** fundamentals (quarterly reports), real climate/energy data instead of constants, and
+a cost-aware objective.
+
+## Run it
+
+```bash
+pip install -r requirements.txt yfinance
+python src/markets/stocks/download_sp500.py           # ticker list + prices in data/raw/stocks/sp500
+python src/markets/stocks/download_long_history.py    # 10 years of daily prices
+python src/backtest/honest_backtest.py                # results in results/honest_backtest/
+streamlit run src/dashboard/app.py                    # dashboard (needs a database, see below)
+```
+
+The dashboard reads from PostgreSQL. Set the connection string in an environment variable:
+`HORIZONFORGE_DB_URL=postgresql+psycopg2://user:password@localhost:5432/horizonforge`.
+Energy, CO₂ and ETF panels currently show placeholder values and are marked as demo.
+
+## Project layout
+
+```
+src/markets/     data download (stocks, crypto)
+src/features/    feature engineering and selection
+src/backtest/    backtests; honest_backtest.py is the reference one
+src/crypto/      crypto models
+src/dashboard/   Streamlit app
+src/database/    database schema and loaders
+docs/            charts used in this README
+```
+
+Older scripts in `src/backtest/` (`walkforward_*`, `improved_backtest_*`) are kept for history; they contain
+the leakage described above and should not be trusted.
+
+*Research project, not investment advice.*

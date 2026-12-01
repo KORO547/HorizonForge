@@ -2,6 +2,7 @@
 
 def show_energy_section():
     st.header("⚡ Глобальная Энергетика")
+    st.caption("Демо-значения (заглушка), не живые данные.")
     
     col1, col2, col3 = st.columns(3)
     

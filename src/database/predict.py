@@ -1,10 +1,11 @@
+import os
 from sqlalchemy import create_engine, text
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 
 engine = create_engine(
-    "postgresql+psycopg2://horizonforge:horizon123@localhost:5432/horizonforge"
+    os.getenv("HORIZONFORGE_DB_URL", "postgresql+psycopg2://horizonforge@localhost:5432/horizonforge")
 )
 
 def simple_forecast(asset_id, asset_name, days=7):

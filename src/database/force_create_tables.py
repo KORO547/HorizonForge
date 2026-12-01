@@ -1,7 +1,8 @@
+import os
 from sqlalchemy import create_engine, text
 
 engine = create_engine(
-    "postgresql+psycopg2://horizonforge:horizon123@localhost:5432/horizonforge"
+    os.getenv("HORIZONFORGE_DB_URL", "postgresql+psycopg2://horizonforge@localhost:5432/horizonforge")
 )
 
 print("🔄 Принудительное создание таблиц...")

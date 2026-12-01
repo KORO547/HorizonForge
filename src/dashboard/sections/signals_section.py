@@ -1,8 +1,9 @@
-﻿import streamlit as st
+﻿import os
+import streamlit as st
 import pandas as pd
 from sqlalchemy import create_engine, text
 
-engine = create_engine("postgresql+psycopg2://horizonforge:horizon123@localhost:5432/horizonforge")
+engine = create_engine(os.getenv("HORIZONFORGE_DB_URL", "postgresql+psycopg2://horizonforge@localhost:5432/horizonforge"))
 
 def show_signals_section():
     st.header("📈 Рыночные Сигналы")

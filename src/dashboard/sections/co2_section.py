@@ -2,6 +2,7 @@ import streamlit as st
 
 def show_co2_section():
     st.header("🌍 Климат и CO₂")
+    st.caption("Демо-значения (заглушка), не живые данные.")
     
     col1, col2 = st.columns(2)
     with col1:
