@@ -68,7 +68,7 @@ no slippage.
 - Always compare against a dumb baseline (SPY, equal weight) and include costs.
 - Price-only technical features on large US stocks are very close to fully priced in.
 
-**Next ideas:** fundamentals (quarterly reports), real climate/energy data instead of constants, and
+**Next ideas:** use the fundamentals the Whale now collects (quarterly reports), real climate/energy data instead of constants, and
 a cost-aware objective.
 
 ## Run it
@@ -85,9 +85,35 @@ The dashboard reads from PostgreSQL. Set the connection string in an environment
 `HORIZONFORGE_DB_URL=postgresql+psycopg2://user:password@localhost:5432/horizonforge`.
 Energy, CO₂ and ETF panels currently show placeholder values and are marked as demo.
 
+## The Whale — data intake
+
+HorizonForge is meant to become a "whale" that swallows company reports, filings, macro data and news.
+`src/whale/` is that intake: a tree of data sources sharing one trunk (a polite HTTP client with per-site
+rate limits, retries and a disk cache) and one local lake (`data/whale/lake/*.parquet`).
+
+```
+├── sec    SEC EDGAR: fundamentals from 10-K/10-Q/20-F (XBRL), every filing with links, ticker→CIK map
+├── macro  12 FRED series: yields, Fed funds, CPI, unemployment, VIX, oil, dollar, credit spread
+├── news   Yahoo Finance + Google News headlines per ticker (history accumulates with each run)
+└── planned: earnings dates, GDELT, insider trades, European reports, crypto
+```
+
+Every fundamental number keeps the date it was **filed**, so a backtest can only use what the market
+actually knew on that day — the lesson from the leakage story above.
+
+```bash
+python -m src.whale tree                        # the tree and what is stored
+python -m src.whale run all                     # everything for all tickers (~10 min first time)
+python -m src.whale run sec --tickers AAPL,NVDA
+```
+
+SEC asks for a contact e-mail: put `HORIZONFORGE_SEC_USER_AGENT="HorizonForge research you@example.com"`
+in a local `.env` file. First full run: ~320k fundamental facts, ~250k filings, ~74k macro points.
+
 ## Project layout
 
 ```
+src/whale/       data intake: SEC reports, macro, news (see above)
 src/markets/     data download (stocks, crypto)
 src/features/    feature engineering and selection
 src/backtest/    backtests; honest_backtest.py is the reference one

@@ -1,0 +1,52 @@
+"""Branch "macro": FRED (St. Louis Fed) economic series via the public CSV endpoint (no key).
+
+Note: FRED serves the *latest revised* values. For strict point-in-time backtests of revised
+series (CPI, unemployment) the vintages from ALFRED would be needed; market series
+(yields, VIX, oil, spreads) are not revised.
+"""
+from __future__ import annotations
+
+import io
+
+import pandas as pd
+
+from ..core.registry import Context, branch, source
+
+branch("macro", "Macro economy: rates, inflation, jobs, volatility, oil, credit")
+
+SERIES = {
+    "DGS10": "10-year Treasury yield",
+    "DGS2": "2-year Treasury yield",
+    "T10Y2Y": "10y minus 2y yield spread",
+    "FEDFUNDS": "Fed funds rate",
+    "CPIAUCSL": "Consumer price index",
+    "UNRATE": "Unemployment rate",
+    "VIXCLS": "VIX volatility index",
+    "DCOILWTICO": "WTI crude oil price",
+    "DTWEXBGS": "US dollar index (broad)",
+    "BAMLH0A0HYM2": "High-yield credit spread",
+    "ICSA": "Initial jobless claims",
+    "INDPRO": "Industrial production",
+}
+
+
+@source("macro.fred", f"{len(SERIES)} FRED series (rates, CPI, jobs, VIX, oil, spreads)", "macro_fred",
+        ["series", "date"], note="revised values; see module doc about vintages")
+def run_fred(ctx: Context) -> pd.DataFrame:
+    f = ctx.fetcher()
+    frames = []
+    for sid, name in SERIES.items():
+        try:
+            raw = f.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}", ttl_hours=12)
+        except Exception as e:
+            print(f"  ! {sid}: {e}")
+            continue
+        df = pd.read_csv(io.BytesIO(raw))
+        df.columns = ["date", "value"]
+        df["value"] = pd.to_numeric(df["value"], errors="coerce")  # "." means missing
+        df = df.dropna()
+        df["date"] = pd.to_datetime(df["date"])
+        df["series"], df["name"] = sid, name
+        frames.append(df)
+        print(f"  {sid}: {len(df)} points, last {df['date'].max().date()}")
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()

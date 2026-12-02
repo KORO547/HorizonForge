@@ -31,3 +31,6 @@ config/api_keys.yaml
 grok-*.ps1
 apply-fix.ps1
 test_*.py
+
+# Whale lake & HTTP cache
+data/whale/
