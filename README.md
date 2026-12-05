@@ -97,8 +97,14 @@ rate limits, retries and a disk cache) and one local lake (`data/whale/lake/*.pa
 ├── sec    SEC EDGAR: fundamentals from 10-K/10-Q/20-F (XBRL), every filing with links, ticker→CIK map
 ├── macro  12 FRED series: yields, Fed funds, CPI, unemployment, VIX, oil, dollar, credit spread
 ├── news   Yahoo Finance + Google News headlines per ticker (history accumulates with each run)
-└── planned: earnings dates, GDELT, insider trades, European reports, crypto
+├── crypto 20 coins, daily OHLCV since 2017 (Binance public data)
+├── markets 14 world indices, gold, oil, dollar, VIX — daily, S&P 500 since 1927 (Yahoo)
+└── planned: earnings dates, GDELT, insider trades, European reports
 ```
+
+Ask the lake anything in SQL (DuckDB views over the parquet files):
+`python -m src.whale sql "select symbol, max(close) from crypto_daily group by 1"`.
+The long-term plan (countries, industries, a 10 000-year chronicle) is in [ROADMAP.md](ROADMAP.md).
 
 Every fundamental number keeps the date it was **filed**, so a backtest can only use what the market
 actually knew on that day — the lesson from the leakage story above.

@@ -97,7 +97,14 @@ def main(argv=None) -> int:
     r.add_argument("--tickers", help="comma list; default = all tickers in data/raw/stocks/sp500")
     r.add_argument("--limit", type=int, help="only the first N tickers")
     r.add_argument("--offline", action="store_true", help="use cache only, no network")
+    q = sub.add_parser("sql", help="ask the lake a SQL question (DuckDB), e.g. \"select count(*) from crypto_daily\"")
+    q.add_argument("query")
     a = ap.parse_args(argv)
+
+    if a.cmd == "sql":
+        from .core.db import connect
+        connect().sql(a.query).show(max_width=200)
+        return 0
 
     if a.cmd == "tree":
         tree(Context(tickers=[]))

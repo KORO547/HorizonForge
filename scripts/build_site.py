@@ -2,10 +2,14 @@
 
 Numbers come from the Whale lake (data/whale/lake) and the honest backtest (results/honest_backtest).
 Run after `python -m src.whale run all` to refresh:  python scripts/build_site.py
+
+Languages: every text is written as [[English||Русский]]. The page has three modes —
+EN, RU and "bridge" (English with the Russian line under it, for learning English step by step).
 """
 from __future__ import annotations
 
 import html
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,76 +21,140 @@ RES = ROOT / "results" / "honest_backtest"
 OUT = ROOT / "docs" / "index.html"
 REPO = "https://github.com/horizonforge-data/HorizonForge"
 
-STRATEGIES = [  # (row in summary.csv, English label, highlight)
-    ("Ежедневно, топ-20", "Daily top-20", False),
-    ("Ежедневно, топ-20 (без комиссии)", "Daily top-20, before costs", False),
-    ("Раз в неделю, топ-20, буфер 40", "Weekly top-20, buffer 40", True),
-    ("Раз в месяц, топ-20, буфер 40", "Monthly top-20, buffer 40", False),
-    ("SPY buy & hold", "SPY buy &amp; hold", False),
-    ("Равновесный (все акции)", "Equal-weight, all stocks", False),
+STRATEGIES = [  # (row in summary.csv, English label, Russian label, highlight)
+    ("Ежедневно, топ-20", "Daily top-20", "Каждый день, топ-20", False),
+    ("Ежедневно, топ-20 (без комиссии)", "Daily top-20, before costs", "Каждый день, топ-20, без комиссий", False),
+    ("Раз в неделю, топ-20, буфер 40", "Weekly top-20, buffer 40", "Раз в неделю, топ-20, буфер 40", True),
+    ("Раз в месяц, топ-20, буфер 40", "Monthly top-20, buffer 40", "Раз в месяц, топ-20, буфер 40", False),
+    ("SPY buy & hold", "SPY buy &amp; hold", "Просто держать SPY", False),
+    ("Равновесный (все акции)", "Equal-weight, all stocks", "Все акции поровну", False),
 ]
-MACRO = [  # series, label, unit, decimals
-    ("DGS10", "10-year Treasury", "%", 2),
-    ("T10Y2Y", "10y – 2y spread", "pp", 2),
-    ("FEDFUNDS", "Fed funds rate", "%", 2),
-    ("VIXCLS", "VIX", "", 1),
-    ("DCOILWTICO", "WTI oil", "$", 1),
-    ("BAMLH0A0HYM2", "High-yield spread", "pp", 2),
+MACRO = [  # series, English, Russian, unit, decimals
+    ("DGS10", "10-year Treasury", "10-летние облигации США", "%", 2),
+    ("T10Y2Y", "10y – 2y spread", "Разница 10 и 2 лет", "pp", 2),
+    ("FEDFUNDS", "Fed funds rate", "Ставка ФРС", "%", 2),
+    ("VIXCLS", "VIX", "VIX, индекс страха", "", 1),
+    ("DCOILWTICO", "WTI oil", "Нефть WTI", "$", 1),
+    ("BAMLH0A0HYM2", "High-yield spread", "Спред мусорных облигаций", "pp", 2),
 ]
+CRYPTO = {  # lake symbol -> CoinGecko id (for live prices in the browser)
+    "BTC": "bitcoin", "ETH": "ethereum", "BNB": "binancecoin", "SOL": "solana", "XRP": "ripple",
+    "ADA": "cardano", "DOGE": "dogecoin", "TRX": "tron", "AVAX": "avalanche-2", "LINK": "chainlink",
+}
+CRYPTO_NAMES = {"BTC": "Bitcoin", "ETH": "Ethereum", "BNB": "BNB", "SOL": "Solana", "XRP": "XRP",
+                "ADA": "Cardano", "DOGE": "Dogecoin", "TRX": "TRON", "AVAX": "Avalanche", "LINK": "Chainlink"}
+WORLD = {  # lake symbol -> (English, Russian)
+    "^GSPC": ("S&P 500 · USA", "S&P 500 · США"), "^IXIC": ("Nasdaq · USA", "Nasdaq · США"),
+    "^GDAXI": ("DAX · Germany", "DAX · Германия"), "^SSMI": ("SMI · Switzerland", "SMI · Швейцария"),
+    "^STOXX50E": ("Euro Stoxx 50", "Euro Stoxx 50 · Европа"), "^FTSE": ("FTSE 100 · UK", "FTSE 100 · Британия"),
+    "^N225": ("Nikkei 225 · Japan", "Nikkei 225 · Япония"), "000001.SS": ("Shanghai · China", "Шанхай · Китай"),
+    "^BSESN": ("Sensex · India", "Sensex · Индия"), "GC=F": ("Gold", "Золото"), "CL=F": ("Oil WTI", "Нефть WTI"),
+}
+HALVING = pd.Timestamp("2024-04-20")  # last Bitcoin halving; the cycle is ~4 years (~1 460 days)
+
+
+def T(en: str, ru: str) -> str:
+    return f'<span class="t"><span class="en">{en}</span><span class="ru">{ru}</span></span>'
 
 
 def fmt(n: int) -> str:
-    return f"{n:,}".replace(",", " ")
+    return f"{n:,}".replace(",", " ")
+
+
+def price(v: float) -> str:
+    if v >= 1000:
+        return fmt(round(v))
+    return f"{v:.2f}" if v >= 1 else f"{v:.4f}"
+
+
+def rd(name: str) -> pd.DataFrame:
+    p = LAKE / f"{name}.parquet"
+    return pd.read_parquet(p) if p.exists() else pd.DataFrame()
 
 
 def lake_stats() -> dict:
-    def rd(name):
-        p = LAKE / f"{name}.parquet"
-        return pd.read_parquet(p) if p.exists() else pd.DataFrame()
-
     f, fl, m, n = rd("sec_facts"), rd("sec_filings"), rd("macro_fred"), rd("news_headlines")
+    c, w = rd("crypto_daily"), rd("market_daily")
     runs = pd.read_csv(LAKE / "_runs.csv") if (LAKE / "_runs.csv").exists() else pd.DataFrame()
     macro = []
-    for sid, label, unit, dec in MACRO:
+    for sid, en, ru, unit, dec in MACRO:
         s = m[m.series == sid].sort_values("date") if not m.empty else pd.DataFrame()
         if s.empty:
             continue
         last = s.iloc[-1]
         year_ago = s[s.date <= last.date - pd.Timedelta(days=365)]
         delta = last.value - year_ago.iloc[-1].value if not year_ago.empty else None
-        macro.append((label, unit, dec, last.value, delta, last.date))
+        macro.append((en, ru, unit, dec, last.value, delta, last.date))
     return {
         "facts": len(f), "companies": f.ticker.nunique() if not f.empty else 0,
         "filings": len(fl), "macro": len(m), "series": m.series.nunique() if not m.empty else 0,
         "news": len(n), "news_tickers": n.ticker.nunique() if not n.empty else 0,
-        "since": int(f.filed.min().year) if not f.empty else None,
+        "prices": len(c) + len(w), "coins": c.symbol.nunique() if not c.empty else 0,
+        "markets": w.symbol.nunique() if not w.empty else 0,
         "updated": runs.time_utc.max()[:10] if not runs.empty else "—",
-        "macro_rows": macro,
+        "macro_rows": macro, "crypto": c, "world": w,
     }
+
+
+def zone_rows(df: pd.DataFrame, names: dict, live_ids: dict | None = None) -> str:
+    """One table row per asset: price, changes, where it sits in its 1-year range, distance to 200-day average."""
+    rows = []
+    for sym, name in names.items():
+        s = df[df.symbol == sym].sort_values("date")
+        if len(s) < 260:
+            continue
+        close = s.set_index("date")["close"]
+        last, prev = close.iloc[-1], close.iloc[-2]
+        year = close[close.index > close.index[-1] - pd.Timedelta(days=365)]
+        lo, hi = year.min(), year.max()
+        pos = 100 * (last - lo) / (hi - lo) if hi > lo else 50
+        y_ago = close[close.index <= close.index[-1] - pd.Timedelta(days=365)].iloc[-1]
+        ma200 = close.iloc[-200:].mean()
+        dd = last / close.max() - 1
+        if pos <= 33:
+            zone = f'<span class="zone low">{T("low", "внизу")}</span>'
+        elif pos >= 67:
+            zone = f'<span class="zone high">{T("high", "вверху")}</span>'
+        else:
+            zone = f'<span class="zone mid">{T("middle", "середина")}</span>'
+        en, ru = name if isinstance(name, tuple) else (name, name)
+        label = f"<b>{sym}</b> {name}" if live_ids else T(en, ru)
+        live = f' data-cg="{live_ids[sym]}"' if live_ids else ""
+        d1, y1, ma = last / prev - 1, last / y_ago - 1, last / ma200 - 1
+        rows.append(
+            f'<tr><td>{label}</td>'
+            f'<td class="px"{live}>{price(last)}</td>'
+            f'<td class="d1 {"neg" if d1 < 0 else "pos"}">{d1:+.1%}</td>'
+            f'<td class="{"neg" if y1 < 0 else "pos"}">{y1:+.0%}</td>'
+            f'<td><div class="range" title="1y low {price(lo)} · high {price(hi)}"><i style="left:{pos:.0f}%"></i></div></td>'
+            f'<td>{zone}</td>'
+            f'<td class="{"neg" if ma < 0 else "pos"}">{ma:+.0%}</td>'
+            f'<td class="neg">{dd:.0%}</td></tr>'
+        )
+    return "\n".join(rows)
 
 
 def macro_cards(rows) -> str:
     out = []
-    for label, unit, dec, val, delta, date in rows:
-        v = f"{'$' if unit == '$' else ''}{val:.{dec}f}{unit if unit not in ('$',) else ''}"
-        if delta is None:
-            d = ""
-        else:
+    for en, ru, unit, dec, val, delta, date in rows:
+        v = f"{'$' if unit == '$' else ''}{val:.{dec}f}{unit if unit != '$' else ''}"
+        d = ""
+        if delta is not None:
             arrow = "▲" if delta > 0 else "▼" if delta < 0 else "•"
-            d = f'<span class="delta">{arrow} {abs(delta):.{dec}f} vs 1y ago</span>'
-        out.append(f'<div class="macro"><p class="k">{label}</p><p class="v">{v}</p>{d}'
-                   f'<p class="date">{date:%d %b %Y}</p></div>')
+            d = f'<span class="delta">{arrow} {abs(delta):.{dec}f} {T("vs 1y ago", "за год")}</span>'
+        out.append(f'<div class="macro"><p class="k">{T(en, ru)}</p><p class="v">{v}</p>{d}'
+                   f'<p class="date">{date:%d.%m.%Y}</p></div>')
     return "\n".join(out)
 
 
 def results_table() -> str:
     df = pd.read_csv(RES / "summary.csv", index_col=0, encoding="utf-8-sig")
     rows = []
-    for key, label, hi in STRATEGIES:
+    for key, en, ru, hi in STRATEGIES:
         r = df.loc[key]
         cagr = r["CAGR, %"]
         rows.append(
-            f'<tr class="{"hi" if hi else ""}"><td>{label}</td>'
+            f'<tr class="{"hi" if hi else ""}"><td>{T(en, ru)}</td>'
             f'<td class="{"neg" if cagr < 0 else ""}">{cagr:+.1f}%</td>'
             f'<td>{r["Sharpe"]:.2f}</td><td>{r["Макс. просадка, %"]:.1f}%</td></tr>'
         )
@@ -96,26 +164,48 @@ def results_table() -> str:
 def build() -> str:
     s = lake_stats()
     tiles = [
-        (fmt(s["facts"]), "fundamental facts", f"from 10-K / 10-Q reports of {s['companies']} companies"),
-        (fmt(s["filings"]), "SEC filings", "annual reports, 8-K news, insider trades"),
-        (fmt(s["macro"]), "macro data points", f"{s['series']} FRED series, back to 1919"),
-        (fmt(s["news"]), "news headlines", f"for {s['news_tickers']} tickers, growing every run"),
+        (fmt(s["prices"]), T("daily prices", "дневных цен"),
+         T(f"{s['coins']} coins since 2017, {s['markets']} world markets since 1927",
+           f"{s['coins']} монет с 2017 года, {s['markets']} мировых рынков с 1927 года")),
+        (fmt(s["facts"]), T("fundamental facts", "цифр из отчётов"),
+         T(f"from 10-K / 10-Q reports of {s['companies']} companies", f"из отчётов 10-K / 10-Q {s['companies']} компаний")),
+        (fmt(s["filings"]), T("SEC filings", "документов SEC"),
+         T("annual reports, 8-K news, insider trades", "годовые отчёты, новости 8-K, сделки инсайдеров")),
+        (fmt(s["macro"]), T("macro data points", "точек макроэкономики"),
+         T(f"{s['series']} FRED series, back to 1919", f"{s['series']} рядов FRED, с 1919 года")),
+        (fmt(s["news"]), T("news headlines", "заголовков новостей"),
+         T(f"for {s['news_tickers']} tickers, growing every run", f"по {s['news_tickers']} тикерам, растёт с каждым запуском")),
     ]
     tiles_html = "\n".join(
         f'<div class="tile"><p class="num">{n}</p><p class="lbl">{l}</p><p class="sub">{d}</p></div>' for n, l, d in tiles)
-    return TEMPLATE.format(
+
+    c = s["crypto"]
+    asof = c.date.max() if not c.empty else pd.Timestamp.now()
+    day = (asof - HALVING).days
+    page = TEMPLATE.format(
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
-        results=results_table(), repo=REPO, built=datetime.now(timezone.utc).strftime("%d %b %Y"),
+        results=results_table(), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
+        crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
+        asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
     )
+    return re.sub(r"\[\[(.+?)\|\|(.+?)\]\]", lambda m: T(m.group(1), m.group(2)), page, flags=re.S)
 
 
 TEMPLATE = """<!doctype html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HorizonForge — the market whale</title>
-<meta name="description" content="HorizonForge: a data whale that swallows company reports, filings, macro data and news — and tests honestly whether any of it predicts stocks.">
+<meta name="description" content="HorizonForge: a data whale that swallows company reports, prices, macro data and news — and tests honestly what any of it means.">
+<script>
+(function () {{
+  var l = null;
+  try {{ l = localStorage.getItem("hf-lang"); }} catch (e) {{}}
+  if (!l) l = (navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "bridge" : "en";
+  document.documentElement.setAttribute("data-lang", l);
+}})();
+</script>
 <style>
 :root {{
   --bg: #04101c; --bg2: #071a2c; --card: rgba(255,255,255,.04); --line: rgba(255,255,255,.10);
@@ -123,29 +213,70 @@ TEMPLATE = """<!doctype html>
   color-scheme: dark;
 }}
 * {{ box-sizing: border-box; }}
+html {{ scroll-behavior: smooth; }}
 body {{ margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
 a {{ color: var(--accent); }}
 .wrap {{ max-width: 1080px; margin: 0 auto; padding-inline: 20px; }}
+
+/* languages: en | ru | bridge (English + Russian line underneath) */
+html[data-lang="en"] .t > .ru, html[data-lang="ru"] .t > .en {{ display: none; }}
+html[data-lang="bridge"] .t > .ru {{ display: block; font-size: .8em; font-weight: 400; color: var(--muted);
+  letter-spacing: 0; line-height: 1.45; margin-top: 2px; text-transform: none; }}
+html[data-lang="bridge"] h1 .t > .ru {{ font-size: .38em; margin-top: 10px; }}
+html[data-lang="bridge"] td .t > .ru, html[data-lang="bridge"] th .t > .ru {{ font-size: .75em; }}
+
+nav.top {{ position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: rgba(4,16,28,.85);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }}
+nav.top .wrap {{ display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-block: 10px; }}
+nav.top .brand {{ font-weight: 800; letter-spacing: .2em; color: var(--text); text-decoration: none; margin-right: auto; }}
+nav.top .links a {{ color: #c3d4e2; text-decoration: none; font-size: 15px; margin-right: 14px; }}
+nav.top .links a:hover {{ color: var(--accent); }}
+html[data-lang="bridge"] nav.top .links .ru {{ display: none; }}
+.lang {{ display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }}
+.lang button {{ background: none; border: 0; color: var(--muted); padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }}
+.lang button[aria-pressed="true"] {{ background: var(--accent); color: #032033; font-weight: 700; }}
+
 header.hero {{ background: radial-gradient(ellipse at 70% 0%, #0e4a73 0%, transparent 60%),
-  linear-gradient(180deg, var(--bg2), var(--bg)); padding-block: 72px 56px; border-bottom: 1px solid var(--line); }}
+  linear-gradient(180deg, var(--bg2), var(--bg)); padding-block: 64px 52px; border-bottom: 1px solid var(--line); }}
 .eyebrow {{ text-transform: uppercase; letter-spacing: .3em; font-size: 13px; color: var(--accent); margin: 0; }}
 h1 {{ font-size: clamp(40px, 7vw, 72px); line-height: 1.05; margin: 12px 0 16px; letter-spacing: -.02em; }}
-h1 span {{ color: var(--accent2); }}
-.lead {{ font-size: clamp(18px, 2.4vw, 21px); color: #c3d4e2; max-width: 720px; margin: 0; }}
+h1 span span span {{ color: var(--accent2); }}
+.lead {{ font-size: clamp(18px, 2.4vw, 21px); color: #c3d4e2; max-width: 760px; margin: 0; }}
 .cta {{ display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }}
 .btn {{ display: inline-block; padding: 10px 18px; border-radius: 999px; text-decoration: none; font-weight: 600;
   border: 1px solid var(--line); color: var(--text); }}
 .btn.primary {{ background: var(--accent); color: #032033; border-color: var(--accent); }}
-section {{ padding-block: 56px; border-bottom: 1px solid var(--line); }}
+html[data-lang="bridge"] .btn .ru {{ display: none; }}
+section {{ padding-block: 56px; border-bottom: 1px solid var(--line); scroll-margin-top: 56px; }}
 h2 {{ font-size: clamp(26px, 3.6vw, 34px); margin: 0 0 8px; letter-spacing: -.01em; }}
-.intro {{ color: var(--muted); max-width: 720px; margin: 0 0 28px; }}
-.tiles {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }}
-.tile, .macro, .branch {{ background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }}
-.num {{ font-size: 34px; font-weight: 800; margin: 0; color: var(--accent); font-variant-numeric: tabular-nums; }}
+h3 {{ margin: 32px 0 12px; font-size: 20px; }}
+.intro {{ color: var(--muted); max-width: 760px; margin: 0 0 28px; }}
+.tiles {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }}
+.tile, .macro, .branch, .howto, .cycle {{ background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }}
+.num {{ font-size: 32px; font-weight: 800; margin: 0; color: var(--accent); font-variant-numeric: tabular-nums; }}
 .lbl {{ margin: 2px 0 0; font-weight: 600; }}
 .sub, .date {{ margin: 4px 0 0; color: var(--muted); font-size: 14px; }}
 .updated {{ color: var(--muted); font-size: 14px; margin-top: 16px; }}
+
+.howto {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 8px; }}
+.howto p {{ margin: 0; font-size: 15px; color: #c3d4e2; }}
+.howto b {{ color: var(--text); }}
+.range {{ position: relative; height: 8px; min-width: 90px; border-radius: 99px;
+  background: linear-gradient(90deg, rgba(56,189,248,.55), rgba(255,255,255,.12) 50%, rgba(245,177,76,.6)); }}
+.range i {{ position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--text); }}
+.zone {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }}
+.zone.low {{ background: rgba(56,189,248,.15); color: var(--accent); }}
+.zone.mid {{ background: rgba(255,255,255,.08); color: #c3d4e2; }}
+.zone.high {{ background: rgba(245,177,76,.15); color: var(--accent2); }}
+td.px {{ font-weight: 700; }}
+td.px.live::after {{ content: " ●"; color: var(--pos); font-size: 10px; vertical-align: middle; }}
+.cycle {{ margin-top: 24px; }}
+.cycle .bar {{ height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 12px 0 8px; }}
+.cycle .bar i {{ display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
+.cycle p {{ margin: 0; color: #c3d4e2; font-size: 15px; }}
+.honest {{ border-left: 3px solid var(--accent2); padding: 4px 0 4px 16px; color: #c3d4e2; margin: 24px 0 0; max-width: 820px; }}
+
 .tree {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }}
 .branch h3 {{ margin: 0 0 6px; font-size: 18px; }}
 .branch p {{ margin: 0; color: #c3d4e2; font-size: 15px; }}
@@ -155,16 +286,18 @@ h2 {{ font-size: clamp(26px, 3.6vw, 34px); margin: 0 0 8px; letter-spacing: -.01
 .split {{ display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }}
 @media (max-width: 820px) {{ .split {{ grid-template-columns: 1fr; }} }}
 .verdict {{ font-size: 22px; font-weight: 700; margin: 0 0 12px; }}
-.verdict span {{ color: var(--accent2); }}
+.verdict b {{ color: var(--accent2); }}
 .story p {{ margin: 0 0 12px; color: #c3d4e2; }}
 .table-wrap {{ overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; }}
 table {{ border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; min-width: 420px; }}
-th, td {{ text-align: right; padding: 10px 14px; border-bottom: 1px solid var(--line); }}
+.markets table {{ min-width: 760px; }}
+th, td {{ text-align: right; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }}
 th:first-child, td:first-child {{ text-align: left; }}
 th {{ color: var(--muted); font-weight: 600; font-size: 14px; }}
 tr:last-child td {{ border-bottom: 0; }}
 tr.hi td {{ background: rgba(56,189,248,.08); font-weight: 600; }}
 td.neg {{ color: var(--neg); }}
+td.pos {{ color: var(--pos); }}
 figure {{ margin: 0; }}
 figure img {{ width: 100%; border-radius: 16px; border: 1px solid var(--line); background: #fff; }}
 figcaption {{ color: var(--muted); font-size: 14px; margin-top: 8px; }}
@@ -181,75 +314,139 @@ ol.road li {{ counter-increment: r; background: var(--card); border: 1px solid v
 ol.road li::before {{ content: counter(r, decimal-leading-zero); position: absolute; left: 16px; top: 14px;
   color: var(--accent2); font-weight: 800; }}
 ol.road b {{ display: block; }}
-ol.road span {{ color: var(--muted); font-size: 15px; }}
+ol.road span.d {{ color: var(--muted); font-size: 15px; }}
 footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
-code {{ background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; font-size: 14px; }}
 </style>
 </head>
 <body>
 
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#">HORIZONFORGE</a>
+    <span class="links">
+      <a href="#markets">[[Markets||Рынки]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
+    </span>
+    <span class="lang" role="group" aria-label="Language">
+      <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
+    </span>
+  </div>
+</nav>
+
 <header class="hero">
   <div class="wrap">
     <p class="eyebrow">HorizonForge</p>
-    <h1>The market <span>whale</span>.</h1>
-    <p class="lead">A research engine that swallows company reports, SEC filings, macro data and news —
-      and then tests, honestly, whether any of it can pick stocks that beat the market.</p>
+    <h1>[[The market <span>whale</span>.||Рыночный <span>кит</span>.]]</h1>
+    <p class="lead">[[A research engine that swallows prices, company reports, macro data and news —
+      to see the world economy as one picture, and to test honestly what really predicts markets.||Исследовательская машина, которая поглощает цены, отчёты компаний, макроэкономику и новости,
+      чтобы видеть мировую экономику одной картиной и честно проверять, что на самом деле предсказывает рынки.]]</p>
     <div class="cta">
-      <a class="btn primary" href="{repo}">View the code on GitHub</a>
-      <a class="btn" href="#results">See the honest results</a>
+      <a class="btn primary" href="#markets">[[Markets now||Рынки сейчас]]</a>
+      <a class="btn" href="#results">[[The honest results||Честные результаты]]</a>
+      <a class="btn" href="{repo}">GitHub</a>
     </div>
   </div>
 </header>
 
-<section>
+<section id="markets" class="markets">
   <div class="wrap">
-    <h2>What the whale has swallowed</h2>
-    <p class="intro">Everything lives in one local data lake. Every number from a company report keeps the date it
-      was filed, so a backtest only sees what the market actually knew on that day.</p>
-    <div class="tiles">
-{tiles}
+    <h2>[[Markets now||Рынки сейчас]]</h2>
+    <p class="intro">[[Where each market stands compared with its own past year. Crypto prices update live in your browser;
+      everything else is the last daily close ({asof}).||Где стоит каждый рынок по сравнению со своим прошлым годом. Цены крипты обновляются вживую в браузере;
+      остальное — последнее дневное закрытие ({asof}).]]</p>
+
+    <div class="howto">
+      <p>[[<b>1-year range.</b> The marker shows where today's price sits between the lowest and highest price of the last 12 months.||<b>Диапазон года.</b> Метка показывает, где сегодняшняя цена между самой низкой и самой высокой за 12 месяцев.]]</p>
+      <p>[[<b>Zone.</b> Low = bottom third of the range, high = top third. It describes the past, not the future.||<b>Зона.</b> Внизу — нижняя треть диапазона, вверху — верхняя. Это описание прошлого, не прогноз.]]</p>
+      <p>[[<b>vs 200-day.</b> Distance from the average price of the last 200 days — the long-term trend line.||<b>К 200 дням.</b> Насколько цена выше или ниже средней за 200 дней — линии долгого тренда.]]</p>
+      <p>[[<b>From peak.</b> How far below its all-time high (in our data) the price is now.||<b>От пика.</b> Насколько цена ниже своего исторического максимума (в наших данных).]]</p>
     </div>
-    <p class="updated">Last whale run: {updated}</p>
+
+    <h3>[[Crypto||Криптовалюты]]</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>[[Coin||Монета]]</th><th>[[Price, $||Цена, $]]</th><th>[[Day||День]]</th><th>[[Year||Год]]</th>
+          <th>[[1-year range||Диапазон года]]</th><th>[[Zone||Зона]]</th><th>[[vs 200-day||К 200 дням]]</th><th>[[From peak||От пика]]</th></tr></thead>
+        <tbody>
+{crypto}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cycle">
+      <b>[[Bitcoin 4-year cycle: day {cycle_day} of ~1 460||4-летний цикл биткоина: день {cycle_day} из ~1 460]]</b>
+      <div class="bar"><i style="width:{cycle_pct}%"></i></div>
+      <p>[[Counted from the last halving (20 April 2024). In past cycles the peak came 12–18 months after a halving and a deep fall followed.
+        Only three cycles exist — a pattern, not a law.||Считаем от последнего халвинга (20 апреля 2024). В прошлых циклах пик приходил через 12–18 месяцев после халвинга, потом шло глубокое падение.
+        Циклов было всего три — это закономерность, а не закон.]]</p>
+    </div>
+
+    <h3>[[World markets||Мировые рынки]]</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>[[Market||Рынок]]</th><th>[[Level||Уровень]]</th><th>[[Day||День]]</th><th>[[Year||Год]]</th>
+          <th>[[1-year range||Диапазон года]]</th><th>[[Zone||Зона]]</th><th>[[vs 200-day||К 200 дням]]</th><th>[[From peak||От пика]]</th></tr></thead>
+        <tbody>
+{world}
+        </tbody>
+      </table>
+    </div>
+
+    <p class="honest">[[<b>Honestly:</b> "low in its range" does not mean "buy". Our backtest below showed that a model can look smart and still lose to simply holding the market.
+      A zone becomes a buying window only after the rule passes the same honest test. Not investment advice.||<b>Честно:</b> «внизу диапазона» не значит «покупай». Наш бэктест ниже показал: модель может выглядеть умной и всё равно проиграть простому удержанию рынка.
+      Зона станет окном покупки, только когда правило пройдёт ту же честную проверку. Не инвестиционный совет.]]</p>
   </div>
 </section>
 
-<section>
+<section id="data">
   <div class="wrap">
-    <h2>One trunk, many branches</h2>
-    <p class="intro">Each data provider is a branch on a shared trunk: a polite HTTP client with per-site rate
-      limits, retries and a disk cache. Adding a new source means adding one module.</p>
+    <h2>[[What the whale has swallowed||Что проглотил кит]]</h2>
+    <p class="intro">[[Everything lives in one data lake, queried with SQL (DuckDB). Every number from a company report keeps the date it
+      was filed, so a backtest only sees what the market actually knew on that day.||Всё лежит в одном озере данных, к нему можно обращаться на SQL (DuckDB). Каждая цифра из отчёта хранит дату публикации,
+      поэтому бэктест видит только то, что рынок действительно знал в тот день.]]</p>
+    <div class="tiles">
+{tiles}
+    </div>
+    <p class="updated">[[Last whale run||Последний запуск кита]]: {updated}</p>
+
+    <h3>[[One trunk, many branches||Один ствол, много ветвей]]</h3>
     <div class="tree">
+      <div class="branch"><span class="tag">live</span><h3>[[Prices||Цены]]</h3>
+        <p>[[20 cryptocurrencies (Binance) and world indices, gold, oil, dollar (Yahoo) — daily history.||20 криптовалют (Binance) и мировые индексы, золото, нефть, доллар (Yahoo) — дневная история.]]</p></div>
       <div class="branch"><span class="tag">live</span><h3>SEC EDGAR</h3>
-        <p>Fundamentals from XBRL (revenue, margins, debt, cash flow, R&amp;D…), every filing with links, ticker→CIK map.</p></div>
-      <div class="branch"><span class="tag">live</span><h3>Macro</h3>
-        <p>Treasury yields, Fed funds, CPI, unemployment, VIX, oil, dollar index, credit spreads from FRED.</p></div>
-      <div class="branch"><span class="tag">live</span><h3>News</h3>
-        <p>Yahoo Finance and Google News headlines per ticker; history accumulates with each run.</p></div>
-      <div class="branch"><span class="tag plan">next</span><h3>More to swallow</h3>
-        <p>Earnings dates &amp; surprises, GDELT world events, insider trades in dollars, European and Swiss reports.</p></div>
+        <p>[[Fundamentals from XBRL (revenue, margins, debt, cash flow, R&amp;D…), every filing with links.||Показатели из XBRL (выручка, маржа, долг, денежный поток, R&amp;D…), все документы со ссылками.]]</p></div>
+      <div class="branch"><span class="tag">live</span><h3>[[Macro||Макро]]</h3>
+        <p>[[Treasury yields, Fed funds, CPI, unemployment, VIX, oil, dollar index, credit spreads from FRED.||Доходности облигаций, ставка ФРС, инфляция, безработица, VIX, нефть, доллар, кредитные спреды из FRED.]]</p></div>
+      <div class="branch"><span class="tag">live</span><h3>[[News||Новости]]</h3>
+        <p>[[Yahoo Finance and Google News headlines per ticker; history accumulates with each run.||Заголовки Yahoo Finance и Google News по тикерам; история копится с каждым запуском.]]</p></div>
+      <div class="branch"><span class="tag plan">next</span><h3>[[Countries &amp; industries||Страны и отрасли]]</h3>
+        <p>[[World Bank, IMF, OECD input-output tables, trade flows, energy — the economy as a connected system.||Всемирный банк, МВФ, межотраслевые таблицы OECD, торговля, энергия — экономика как связанная система.]]</p></div>
+      <div class="branch"><span class="tag plan">next</span><h3>[[Chronicle||Летопись]]</h3>
+        <p>[[10 000 years of recorded history in layers: climate, population, technology, power, ideas, markets.||10 000 лет записанной истории слоями: климат, население, технологии, власть, идеи, рынки.]]</p></div>
     </div>
   </div>
 </section>
 
 <section id="results">
   <div class="wrap">
-    <h2>The honest result</h2>
+    <h2>[[The honest result||Честный результат]]</h2>
     <div class="split">
       <div class="story">
-        <p class="verdict">Does the model beat the market? <span>Not yet.</span></p>
-        <p>My first results looked brilliant: AUC 0.74 and +112%. They were wrong — the model was tested on data
-          it had already seen, the time split was sorted by ticker instead of date, and some features were constant.</p>
-        <p>Rebuilt as a purged walk-forward backtest (2019–2026, ~183 US stocks, monthly retraining, 0.1% costs),
-          the edge disappeared. The best variant earns 11.5% a year — less than simply holding SPY.</p>
-        <p>Trading daily turns a +24.7% paper return into −13.6%: costs eat everything. That lesson alone was worth it.</p>
+        <p class="verdict">[[Does the model beat the market? <b>Not yet.</b>||Обгоняет ли модель рынок? <b>Пока нет.</b>]]</p>
+        <p>[[My first results looked brilliant: AUC 0.74 and +112%. They were wrong — the model was tested on data
+          it had already seen, the time split was sorted by ticker instead of date, and some features were constant.||Первые результаты выглядели блестяще: AUC 0.74 и +112%. Они были ошибкой: модель проверялась на данных,
+          которые уже видела, разбиение по времени шло по тикерам, а не по датам, и часть признаков была константой.]]</p>
+        <p>[[Rebuilt as a purged walk-forward backtest (2019–2026, ~183 US stocks, monthly retraining, 0.1% costs),
+          the edge disappeared. The best variant earns 11.5% a year — less than simply holding SPY.||После перестройки в честный walk-forward бэктест (2019–2026, ~183 акции США, переобучение каждый месяц, комиссия 0.1%)
+          преимущество исчезло. Лучший вариант даёт 11.5% в год — меньше, чем просто держать SPY.]]</p>
+        <p>[[Trading daily turns a +24.7% paper return into −13.6%: costs eat everything. That lesson alone was worth it.||Ежедневная торговля превращает +24.7% на бумаге в −13.6%: комиссии съедают всё. Один этот урок того стоил.]]</p>
         <div class="quality">
-          <div>1-day AUC <b>0.508</b></div><div>5-day AUC <b>0.499</b></div><div>20-day AUC <b>0.494</b></div>
+          <div>[[1-day||1 день]] AUC <b>0.508</b></div><div>[[5-day||5 дней]] AUC <b>0.499</b></div><div>[[20-day||20 дней]] AUC <b>0.494</b></div>
         </div>
       </div>
       <div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Strategy, 2019–2026</th><th>CAGR</th><th>Sharpe</th><th>Max DD</th></tr></thead>
+            <thead><tr><th>[[Strategy, 2019–2026||Стратегия, 2019–2026]]</th><th>[[CAGR||В год]]</th><th>Sharpe</th><th>[[Max DD||Макс. просадка]]</th></tr></thead>
             <tbody>
 {results}
             </tbody>
@@ -259,40 +456,77 @@ code {{ background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px;
     </div>
     <figure style="margin-top:32px">
       <img src="honest_backtest_equity.png" alt="Equity curves of the model strategies versus SPY and equal-weight, log scale">
-      <figcaption>Growth of $1, log scale: model strategies vs SPY and an equal-weight portfolio.</figcaption>
+      <figcaption>[[Growth of $1, log scale: model strategies vs SPY and an equal-weight portfolio.||Рост $1, логарифмическая шкала: стратегии модели против SPY и портфеля «всё поровну».]]</figcaption>
     </figure>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <h2>Macro pulse</h2>
-    <p class="intro">Latest values the whale pulled from FRED, with the change over the past year.</p>
+    <h2>[[Macro pulse||Пульс экономики]]</h2>
+    <p class="intro">[[Latest values from FRED, with the change over the past year.||Последние значения из FRED и изменение за год.]]</p>
     <div class="macros">
 {macro}
     </div>
   </div>
 </section>
 
-<section>
+<section id="next">
   <div class="wrap">
-    <h2>What comes next</h2>
+    <h2>[[What comes next||Что дальше]]</h2>
     <ol class="road">
-      <li><b>Feed the reports to the model</b><span>Revenue growth, margins, debt and valuation as point-in-time features — then the same honest backtest.</span></li>
-      <li><b>Run the whale every day</b><span>So news and filings accumulate into a real history.</span></li>
-      <li><b>Grow new branches</b><span>Earnings surprises, insider trades, GDELT events, European reports.</span></li>
-      <li><b>A cost-aware objective</b><span>Optimise what is left after trading costs, not raw accuracy.</span></li>
+      <li><b>[[Updates every day by itself||Обновление каждый день само]]</b><span class="d">[[A scheduled GitHub robot refreshes prices and rebuilds this page.||Робот GitHub по расписанию обновляет цены и пересобирает эту страницу.]]</span></li>
+      <li><b>[[Test the zones honestly||Честно проверить зоны]]</b><span class="d">[[Does buying "low in the range" beat holding? Same walk-forward test, after costs.||Обгоняет ли покупка «внизу диапазона» простое удержание? Тот же честный тест, с комиссиями.]]</span></li>
+      <li><b>[[Countries and industries||Страны и отрасли]]</b><span class="d">[[Which sectors feed which, where energy and money accumulate, what starts next.||Какие отрасли питают какие, где копятся энергия и деньги, что запускается следом.]]</span></li>
+      <li><b>[[The chronicle||Летопись]]</b><span class="d">[[History in layers, to compare what happened then with what happens now.||История слоями, чтобы сравнивать то, что было тогда, с тем, что происходит сейчас.]]</span></li>
     </ol>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
-    <p>Built with Python, pandas, LightGBM, scikit-learn and parquet. Data: SEC EDGAR, FRED, Yahoo Finance, Google News.</p>
-    <p>Research project, not investment advice. · <a href="{repo}">GitHub</a> · Page built {built}.</p>
+    <p>[[Built with Python, pandas, DuckDB, LightGBM and parquet. Data: Binance, Yahoo Finance, SEC EDGAR, FRED, Google News, CoinGecko (live).||Сделано на Python, pandas, DuckDB, LightGBM и parquet. Данные: Binance, Yahoo Finance, SEC EDGAR, FRED, Google News, CoinGecko (вживую).]]</p>
+    <p>[[Research project, not investment advice.||Исследовательский проект, не инвестиционный совет.]] · <a href="{repo}">GitHub</a> · [[Page built||Страница собрана]] {built}</p>
   </div>
 </footer>
 
+<script>
+(function () {{
+  var root = document.documentElement, btns = document.querySelectorAll(".lang button");
+  function set(l) {{
+    root.setAttribute("data-lang", l);
+    root.lang = l === "ru" ? "ru" : "en";
+    btns.forEach(function (b) {{ b.setAttribute("aria-pressed", b.dataset.set === l ? "true" : "false"); }});
+    try {{ localStorage.setItem("hf-lang", l); }} catch (e) {{}}
+  }}
+  btns.forEach(function (b) {{ b.addEventListener("click", function () {{ set(b.dataset.set); }}); }});
+  set(root.getAttribute("data-lang"));
+
+  // live crypto prices (CoinGecko, no key); on failure the daily close stays
+  var cells = document.querySelectorAll("td.px[data-cg]");
+  function fmt(v) {{
+    if (v >= 1000) return Math.round(v).toLocaleString("en-US").replace(/,/g, " ");
+    return v >= 1 ? v.toFixed(2) : v.toFixed(4);
+  }}
+  function live() {{
+    var ids = Array.prototype.map.call(cells, function (c) {{ return c.dataset.cg; }}).join(",");
+    fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids=" + ids)
+      .then(function (r) {{ return r.json(); }})
+      .then(function (d) {{
+        cells.forEach(function (c) {{
+          var q = d[c.dataset.cg]; if (!q || !q.usd) return;
+          c.textContent = fmt(q.usd); c.classList.add("live");
+          var ch = c.parentNode.querySelector("td.d1");
+          if (ch && q.usd_24h_change != null) {{
+            ch.textContent = (q.usd_24h_change >= 0 ? "+" : "") + q.usd_24h_change.toFixed(1) + "%";
+            ch.className = "d1 " + (q.usd_24h_change < 0 ? "neg" : "pos");
+          }}
+        }});
+      }}).catch(function () {{}});
+  }}
+  if (cells.length) {{ live(); setInterval(live, 60000); }}
+}})();
+</script>
 </body>
 </html>
 """

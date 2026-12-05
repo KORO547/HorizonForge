@@ -1,5 +1,5 @@
 """Importing this package registers every branch. Add a new branch = add a module + import it here."""
-from . import fred, news_rss, sec_edgar  # noqa: F401
+from . import fred, markets, news_rss, sec_edgar  # noqa: F401
 
 # Branches planned but not built yet (shown in `tree` so the map stays honest).
 PLANNED = {
@@ -7,5 +7,4 @@ PLANNED = {
     "gdelt": "GDELT global news / events (tone per company & country)",
     "insiders": "Form 4 insider buys/sells parsed into amounts",
     "europe": "European reports (ESEF / SIX Swiss Exchange)",
-    "crypto": "on-chain & exchange data (move existing crypto downloaders here)",
 }
