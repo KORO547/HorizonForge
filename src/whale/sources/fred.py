@@ -27,6 +27,12 @@ SERIES = {
     "BAMLH0A0HYM2": "High-yield credit spread",
     "ICSA": "Initial jobless claims",
     "INDPRO": "Industrial production",
+    # short-term rates = what cash earns (used by the zone test)
+    "TB3MS": "3-month Treasury bill (USA)",
+    "IR3TIB01DEM156N": "3-month interbank rate, Germany",
+    "IR3TIB01CHM156N": "3-month interbank rate, Switzerland",
+    "IRSTCI01JPM156N": "Call money rate, Japan",
+    "INTDSRJPM193N": "Discount rate, Japan",
 }
 
 

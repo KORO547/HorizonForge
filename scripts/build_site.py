@@ -205,10 +205,11 @@ def build() -> str:
                 s[k] = snap[k]
     bt = backtest_rows(snap)
     zones = json.loads(ZONES.read_text(encoding="utf-8")) if ZONES.exists() else snap.get("zones", {})
-    zones = {k: zones[k] for k in ("main", "forward")} if zones else {}
+    zones = {k: zones[k] for k in ("main", "forward", "new_summary") if k in zones} if zones else {}
     SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
                                 "backtest": bt, "zones": zones}, ensure_ascii=False, indent=1), encoding="utf-8")
     zone_table, fwd_table = zones_html(zones)
+    ns = zones.get("new_summary", {"market": {"n": 0, "drawdown": 0, "return": 0}, "crypto": {"n": 0, "drawdown": 0, "return": 0}})
     tiles = [
         (fmt(s["prices"]), T("daily prices", "дневных цен"),
          T(f"{s['coins']} coins since 2017, {s['markets']} world markets since 1927",
@@ -232,7 +233,9 @@ def build() -> str:
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
         results=results_table(bt), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
-        zone_table=zone_table, fwd_table=fwd_table, asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
+        zone_table=zone_table, fwd_table=fwd_table,
+        nm_n=ns["market"]["n"], nm_dd=ns["market"]["drawdown"], nm_ret=ns["market"]["return"],
+        nc_n=ns["crypto"]["n"], nc_dd=ns["crypto"]["drawdown"], nc_ret=ns["crypto"]["return"], asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
     )
     return re.sub(r"\[\[(.+?)\|\|(.+?)\]\]", lambda m: T(m.group(1), m.group(2)), page, flags=re.S)
 
@@ -453,8 +456,8 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
   <div class="wrap">
     <h2>[[Do the zones work? The test||Работают ли зоны? Проверка]]</h2>
     <p class="intro">[[Three simple rules, parameters fixed in advance. Every decision uses only past data and is executed the next day, with trading costs.
-      Cash earns nothing and index prices exclude dividends.||Три простых правила, параметры заданы заранее. Каждое решение — только по прошлым данным, сделка на следующий день, с комиссиями.
-      Наличные без процентов, индексы без дивидендов.]]</p>
+      Cash earns the local interest rate; dividends are included for the S&amp;P 500 (back to 1928) and the DAX.||Три простых правила, параметры заданы заранее. Каждое решение — только по прошлым данным, сделка на следующий день, с комиссиями.
+      Наличные приносят местную процентную ставку; дивиденды учтены для S&amp;P 500 (с 1928 года) и DAX.]]</p>
 
     <div class="howto">
       <p>[[<b>Hold.</b> Buy once and never sell.||<b>Держать.</b> Купить один раз и не продавать.]]</p>
@@ -476,7 +479,11 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
       <div><b>[["Buy low, sell high" lost everywhere.||«Купи дёшево, продай дорого» проиграло везде.]]</b>
         <p>[[On all 7 markets and with every threshold we tried. It sells too early: strong markets spend most of their time near the top of their range and keep rising.||На всех 7 рынках и при всех порогах, что мы пробовали. Правило продаёт слишком рано: сильный рынок большую часть времени стоит у верха диапазона и продолжает расти.]]</p></div>
       <div><b>[[The trend rule did not earn more on stocks — but it cut the crashes.||Правило тренда не заработало больше на акциях, зато смягчило обвалы.]]</b>
-        <p>[[S&amp;P 500 since 1928: about the same return, but the worst fall was −52% instead of −86%. On Bitcoin and Ethereum it earned more, but that is only 8 years and two cycles.||S&amp;P 500 с 1928 года: доходность почти та же, а худшее падение −52% вместо −86%. На биткоине и эфире оно заработало больше, но это всего 8 лет и два цикла.]]</p></div>
+        <p>[[S&amp;P 500 with dividends since 1928: the same 9.9% a year, but the worst fall was −50% instead of −84%. On Bitcoin and Ethereum it earned more, but that is only 8 years and two cycles.||S&amp;P 500 с дивидендами с 1928 года: те же 9,9% в год, но худшее падение −50% вместо −84%. На биткоине и эфире оно заработало больше, но это всего 8 лет и два цикла.]]</p></div>
+      <div><b>[[On markets it had never seen, it again mainly cut the falls.||На рынках, которых правило не видело, оно снова в основном уменьшило падения.]]</b>
+        <p>[[Stock indices: smaller worst fall on {nm_dd} of {nm_n}, higher return on only {nm_ret}. Other coins: smaller fall on {nc_dd} of {nc_n}, higher return on {nc_ret}.
+          Protection is the stable effect; extra profit is not.||Индексы: худшее падение меньше на {nm_dd} из {nm_n}, доходность выше лишь на {nm_ret}. Другие монеты: падение меньше на {nc_dd} из {nc_n}, доходность выше на {nc_ret}.
+          Устойчивый эффект — защита, а не дополнительная прибыль.]]</p></div>
       <div><b>[[Being low in the range says little about the next year.||Положение внизу диапазона мало говорит о следующем годе.]]</b>
         <p>[[After a "high" zone stocks rose about as often as after a "low" one. Gold did best after "high". Bitcoin is the exception (81% after "low"), but it has had only two bear markets.||После зоны «вверху» акции росли примерно так же часто, как после «внизу». Золото лучше всего росло после «вверху». Исключение — биткоин (81% после «внизу»), но у него было всего два медвежьих рынка.]]</p></div>
     </div>
@@ -493,9 +500,9 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
     <p class="updated">[[Big number: share of days after which the price was higher 12 months later. Small: the typical (median) 12-month change.
       Windows overlap, so this describes the past rather than proving anything.||Крупно — доля дней, после которых цена через 12 месяцев была выше. Мелко — типичное (медианное) изменение за 12 месяцев.
       Окна перекрываются, поэтому это описание прошлого, а не доказательство.]]</p>
-    <p class="honest">[[<b>What we take from this:</b> the zone on this page is a description, not a buy signal. The 200-day trend is a risk filter worth studying further —
-      next we add interest on cash, dividends and an out-of-sample check on markets it has never seen.||<b>Что мы из этого берём:</b> зона на сайте — это описание, а не сигнал покупки. Тренд 200 дней — фильтр риска, который стоит изучать дальше:
-      следующим шагом добавим проценты на наличные, дивиденды и проверку на рынках, которых правило ещё не видело.]]</p>
+    <p class="honest">[[<b>What we take from this:</b> the zone on this page is a description, not a buy signal. The 200-day trend is a risk filter: across 31 markets it reliably made crashes smaller,
+      but it did not reliably earn more.||<b>Что мы из этого берём:</b> зона на сайте — это описание, а не сигнал покупки. Тренд 200 дней — фильтр риска: на 31 рынке он устойчиво уменьшал обвалы,
+      но не давал устойчиво больше прибыли.]]</p>
   </div>
 </section>
 

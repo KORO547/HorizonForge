@@ -63,12 +63,13 @@
     "rule": "hold",
     "start": "1928-12-31",
     "end": "2026-12-04",
-    "cagr": 6.0,
-    "max_dd": -86.19,
-    "sharpe": 0.4,
+    "dividends": "total return",
+    "cagr": 9.9,
+    "max_dd": -83.6,
+    "sharpe": 0.42,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 299.53
+    "growth": 10326.72
    },
    {
     "symbol": "^GSPC",
@@ -77,12 +78,13 @@
     "rule": "zone",
     "start": "1928-12-31",
     "end": "2026-12-04",
-    "cagr": -0.5,
-    "max_dd": -83.73,
-    "sharpe": 0.04,
+    "dividends": "total return",
+    "cagr": 3.22,
+    "max_dd": -80.31,
+    "sharpe": 0.07,
     "in_market": 32.01,
     "trades": 90,
-    "growth": 0.61
+    "growth": 22.24
    },
    {
     "symbol": "^GSPC",
@@ -91,12 +93,13 @@
     "rule": "trend",
     "start": "1928-12-31",
     "end": "2026-12-04",
-    "cagr": 6.31,
-    "max_dd": -52.23,
-    "sharpe": 0.56,
+    "dividends": "total return",
+    "cagr": 9.89,
+    "max_dd": -50.35,
+    "sharpe": 0.57,
     "in_market": 67.96,
     "trades": 591,
-    "growth": 399.49
+    "growth": 10258.65
    },
    {
     "symbol": "^GDAXI",
@@ -105,12 +108,13 @@
     "rule": "hold",
     "start": "1988-12-29",
     "end": "2026-12-04",
+    "dividends": "total return index",
     "cagr": 8.14,
     "max_dd": -72.68,
-    "sharpe": 0.47,
+    "sharpe": 0.34,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 19.47
+    "growth": 19.45
    },
    {
     "symbol": "^GDAXI",
@@ -119,12 +123,13 @@
     "rule": "zone",
     "start": "1988-12-29",
     "end": "2026-12-04",
-    "cagr": 0.45,
-    "max_dd": -67.66,
-    "sharpe": 0.11,
+    "dividends": "total return index",
+    "cagr": 2.5,
+    "max_dd": -62.92,
+    "sharpe": 0.05,
     "in_market": 27.01,
     "trades": 30,
-    "growth": 1.19
+    "growth": 2.55
    },
    {
     "symbol": "^GDAXI",
@@ -133,12 +138,13 @@
     "rule": "trend",
     "start": "1988-12-29",
     "end": "2026-12-04",
-    "cagr": 7.17,
-    "max_dd": -36.26,
-    "sharpe": 0.56,
+    "dividends": "total return index",
+    "cagr": 8.18,
+    "max_dd": -35.0,
+    "sharpe": 0.42,
     "in_market": 70.63,
     "trades": 220,
-    "growth": 13.84
+    "growth": 19.71
    },
    {
     "symbol": "^SSMI",
@@ -147,12 +153,13 @@
     "rule": "hold",
     "start": "1991-11-11",
     "end": "2026-12-04",
-    "cagr": 6.41,
+    "dividends": "no dividends",
+    "cagr": 6.4,
     "max_dd": -56.31,
-    "sharpe": 0.45,
+    "sharpe": 0.36,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 8.83
+    "growth": 8.82
    },
    {
     "symbol": "^SSMI",
@@ -161,12 +168,13 @@
     "rule": "zone",
     "start": "1991-11-11",
     "end": "2026-12-04",
-    "cagr": 1.16,
-    "max_dd": -62.5,
-    "sharpe": 0.15,
+    "dividends": "no dividends",
+    "cagr": 2.33,
+    "max_dd": -60.99,
+    "sharpe": 0.13,
     "in_market": 32.85,
     "trades": 44,
-    "growth": 1.5
+    "growth": 2.24
    },
    {
     "symbol": "^SSMI",
@@ -175,12 +183,13 @@
     "rule": "trend",
     "start": "1991-11-11",
     "end": "2026-12-04",
-    "cagr": 4.97,
-    "max_dd": -41.83,
-    "sharpe": 0.51,
+    "dividends": "no dividends",
+    "cagr": 5.4,
+    "max_dd": -40.55,
+    "sharpe": 0.41,
     "in_market": 66.17,
     "trades": 266,
-    "growth": 5.47
+    "growth": 6.33
    },
    {
     "symbol": "^N225",
@@ -189,12 +198,13 @@
     "rule": "hold",
     "start": "1966-01-13",
     "end": "2026-12-04",
+    "dividends": "no dividends",
     "cagr": 6.34,
     "max_dd": -81.87,
-    "sharpe": 0.41,
+    "sharpe": 0.27,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 42.31
+    "growth": 42.26
    },
    {
     "symbol": "^N225",
@@ -203,12 +213,13 @@
     "rule": "zone",
     "start": "1966-01-13",
     "end": "2026-12-04",
-    "cagr": 0.56,
-    "max_dd": -84.07,
-    "sharpe": 0.11,
+    "dividends": "no dividends",
+    "cagr": 2.44,
+    "max_dd": -83.21,
+    "sharpe": 0.05,
     "in_market": 35.73,
     "trades": 67,
-    "growth": 1.4
+    "growth": 4.35
    },
    {
     "symbol": "^N225",
@@ -217,12 +228,13 @@
     "rule": "trend",
     "start": "1966-01-13",
     "end": "2026-12-04",
-    "cagr": 6.0,
-    "max_dd": -32.7,
-    "sharpe": 0.52,
+    "dividends": "no dividends",
+    "cagr": 6.93,
+    "max_dd": -32.74,
+    "sharpe": 0.37,
     "in_market": 63.84,
     "trades": 391,
-    "growth": 34.65
+    "growth": 59.24
    },
    {
     "symbol": "GC=F",
@@ -231,12 +243,13 @@
     "rule": "hold",
     "start": "2001-08-30",
     "end": "2026-12-04",
-    "cagr": 10.93,
+    "dividends": "",
+    "cagr": 10.96,
     "max_dd": -44.36,
-    "sharpe": 0.66,
+    "sharpe": 0.57,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 13.73
+    "growth": 13.82
    },
    {
     "symbol": "GC=F",
@@ -245,12 +258,13 @@
     "rule": "zone",
     "start": "2001-08-30",
     "end": "2026-12-04",
-    "cagr": 1.13,
-    "max_dd": -34.96,
-    "sharpe": 0.17,
+    "dividends": "",
+    "cagr": 2.74,
+    "max_dd": -34.94,
+    "sharpe": 0.15,
     "in_market": 25.41,
     "trades": 20,
-    "growth": 1.33
+    "growth": 1.98
    },
    {
     "symbol": "GC=F",
@@ -259,12 +273,13 @@
     "rule": "trend",
     "start": "2001-08-30",
     "end": "2026-12-04",
-    "cagr": 7.67,
-    "max_dd": -40.63,
-    "sharpe": 0.56,
+    "dividends": "",
+    "cagr": 8.01,
+    "max_dd": -40.55,
+    "sharpe": 0.47,
     "in_market": 71.71,
     "trades": 187,
-    "growth": 6.47
+    "growth": 7.01
    },
    {
     "symbol": "BTC",
@@ -273,12 +288,13 @@
     "rule": "hold",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": 26.21,
+    "dividends": "",
+    "cagr": 26.88,
     "max_dd": -76.63,
-    "sharpe": 0.69,
+    "sharpe": 0.65,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 6.9
+    "growth": 7.21
    },
    {
     "symbol": "BTC",
@@ -287,12 +303,13 @@
     "rule": "zone",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": -3.32,
-    "max_dd": -69.37,
-    "sharpe": 0.1,
+    "dividends": "",
+    "cagr": -1.21,
+    "max_dd": -66.73,
+    "sharpe": 0.09,
     "in_market": 41.82,
     "trades": 6,
-    "growth": 0.76
+    "growth": 0.9
    },
    {
     "symbol": "BTC",
@@ -301,12 +318,13 @@
     "rule": "trend",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": 32.38,
-    "max_dd": -64.04,
-    "sharpe": 0.86,
+    "dividends": "",
+    "cagr": 34.58,
+    "max_dd": -64.03,
+    "sharpe": 0.84,
     "in_market": 55.11,
     "trades": 62,
-    "growth": 10.25
+    "growth": 11.76
    },
    {
     "symbol": "ETH",
@@ -315,12 +333,13 @@
     "rule": "hold",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": 19.71,
+    "dividends": "",
+    "cagr": 21.18,
     "max_dd": -79.3,
-    "sharpe": 0.64,
+    "sharpe": 0.62,
     "in_market": 100.0,
     "trades": 0,
-    "growth": 4.45
+    "growth": 4.93
    },
    {
     "symbol": "ETH",
@@ -329,12 +348,13 @@
     "rule": "zone",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": 4.99,
-    "max_dd": -73.65,
+    "dividends": "",
+    "cagr": 7.54,
+    "max_dd": -73.62,
     "sharpe": 0.38,
     "in_market": 56.13,
     "trades": 10,
-    "growth": 1.5
+    "growth": 1.83
    },
    {
     "symbol": "ETH",
@@ -343,12 +363,13 @@
     "rule": "trend",
     "start": "2018-08-17",
     "end": "2026-12-04",
-    "cagr": 39.34,
-    "max_dd": -73.66,
+    "dividends": "",
+    "cagr": 43.02,
+    "max_dd": -73.46,
     "sharpe": 0.86,
     "in_market": 52.37,
     "trades": 48,
-    "growth": 15.69
+    "growth": 19.47
    }
   ],
   "forward": [
@@ -562,6 +583,20 @@
     "pos_share": 54.1,
     "n_days": 916
    }
-  ]
+  ],
+  "new_summary": {
+   "market": {
+    "n": 6,
+    "return": 2,
+    "drawdown": 6,
+    "sharpe": 3
+   },
+   "crypto": {
+    "n": 18,
+    "return": 11,
+    "drawdown": 14,
+    "sharpe": 6
+   }
+  }
  }
 }

@@ -30,6 +30,7 @@ INDICES = {
     "^FTSE": "FTSE 100 (UK)", "^N225": "Nikkei 225 (Japan)", "000001.SS": "Shanghai Composite (China)",
     "^BSESN": "Sensex (India)", "GC=F": "Gold", "CL=F": "Crude oil WTI", "DX-Y.NYB": "US dollar index",
     "^VIX": "VIX (fear index)",
+    "^SP500TR": "S&P 500 total return (with dividends)",
 }
 
 DAY_MS = 86_400_000

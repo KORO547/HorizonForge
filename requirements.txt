@@ -13,3 +13,4 @@ backtrader
 vectorbt
 requests
 python-dotenvduckdb>=1.1
+xlrd>=2.0
