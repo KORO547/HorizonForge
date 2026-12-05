@@ -20,6 +20,8 @@ HOST_INTERVAL = {
     "api.gdeltproject.org": 5.5,  # GDELT: one request every 5 seconds
     "data-api.binance.vision": 0.2,
     "query1.finance.yahoo.com": 1.0,
+    "api.worldbank.org": 0.5,
+    "www.imf.org": 1.0,
 }
 
 

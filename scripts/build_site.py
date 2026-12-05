@@ -55,6 +55,19 @@ WORLD = {  # lake symbol -> (English, Russian)
     "^N225": ("Nikkei 225 · Japan", "Nikkei 225 · Япония"), "000001.SS": ("Shanghai · China", "Шанхай · Китай"),
     "^BSESN": ("Sensex · India", "Sensex · Индия"), "GC=F": ("Gold", "Золото"), "CL=F": ("Oil WTI", "Нефть WTI"),
 }
+NAMES = {  # iso3 -> (English, Russian) for the countries section
+    "USA": ("United States", "США"), "CHN": ("China", "Китай"), "DEU": ("Germany", "Германия"), "JPN": ("Japan", "Япония"),
+    "GBR": ("United Kingdom", "Великобритания"), "IND": ("India", "Индия"), "FRA": ("France", "Франция"),
+    "RUS": ("Russia", "Россия"), "ITA": ("Italy", "Италия"), "BRA": ("Brazil", "Бразилия"), "CAN": ("Canada", "Канада"),
+    "KOR": ("South Korea", "Южная Корея"), "MEX": ("Mexico", "Мексика"), "AUS": ("Australia", "Австралия"),
+    "ESP": ("Spain", "Испания"), "TUR": ("Türkiye", "Турция"), "IDN": ("Indonesia", "Индонезия"),
+    "NLD": ("Netherlands", "Нидерланды"), "SAU": ("Saudi Arabia", "Саудовская Аравия"), "CHE": ("Switzerland", "Швейцария"),
+    "POL": ("Poland", "Польша"), "TWN": ("Taiwan", "Тайвань"), "UKR": ("Ukraine", "Украина"),
+    "EU": ("European Union", "Евросоюз"), "WEOWORLD": ("World", "Мир"),
+}
+HOME = ("CHE", "UKR")  # always shown and highlighted
+SHIFT = ["USA", "EU", "CHN", "IND", "JPN", "RUS", "BRA", "CHE", "UKR"]
+SHIFT_YEARS = [1980, 2000, 2010, 2026, 2031]
 HALVING = pd.Timestamp("2024-04-20")  # last Bitcoin halving; the cycle is ~4 years (~1 460 days)
 
 
@@ -172,6 +185,61 @@ def results_table(data: list) -> str:
     return "\n".join(rows)
 
 
+def countries_data() -> dict:
+    """Top economies and the shift of world weight, from the IMF table (empty dict if the lake has no IMF data)."""
+    imf, wb = rd("imf_weo"), rd("wb_countries")
+    if imf.empty:
+        return {}
+    year = pd.Timestamp.now().year
+    piv = imf.pivot_table(index=["iso3", "year"], columns="indicator", values="value")
+    now = piv.xs(year, level="year")
+    later = piv[piv.index.get_level_values("year").isin(range(year + 1, year + 6))].groupby(level="iso3")["NGDP_RPCH"].mean()
+    countries = set(wb.iso3) | {"TWN"}
+    top = now[now.index.isin(countries)].sort_values("NGDPD", ascending=False)
+    pick = list(top.index[:20]) + [h for h in HOME if h not in top.index[:20]]
+    rows = []
+    for iso in pick + ["WEOWORLD"]:
+        r = now.loc[iso]
+        rank = int(list(top.index).index(iso)) + 1 if iso in top.index else None
+        rows.append({"iso3": iso, "rank": rank, "gdp": r.get("NGDPD"), "share": r.get("PPPSH"), "growth": r.get("NGDP_RPCH"),
+                     "growth_next": later.get(iso), "infl": r.get("PCPIPCH"), "debt": r.get("GGXWDG_NGDP"), "pc": r.get("NGDPDPC")})
+    shift = []
+    for iso in SHIFT:
+        vals = {str(y): (piv.loc[(iso, y), "PPPSH"] if (iso, y) in piv.index else None) for y in SHIFT_YEARS}
+        shift.append({"iso3": iso, **vals})
+    clean = lambda v: None if v is None or pd.isna(v) else round(float(v), 2)
+    return {"year": year, "top": [{k: (clean(v) if k not in ("iso3", "rank") else v) for k, v in r.items()} for r in rows],
+            "shift": [{k: (clean(v) if k != "iso3" else v) for k, v in r.items()} for r in shift]}
+
+
+def countries_html(c: dict) -> tuple[str, str]:
+    if not c:
+        return "", ""
+    def n(v, fmt_, suffix=""):
+        return "—" if v is None else f"{v:{fmt_}}{suffix}"
+    rows = []
+    for r in c["top"]:
+        en, ru = NAMES.get(r["iso3"], (r["iso3"], r["iso3"]))
+        cls = "world" if r["iso3"] == "WEOWORLD" else "home" if r["iso3"] in HOME else ""
+        g = r["growth"]
+        rows.append(
+            f'<tr class="{cls}"><td><span class="rank">{r["rank"] or ""}</span>{T(en, ru)}</td>'
+            f'<td>{fmt(round(r["gdp"])) if r["gdp"] else "—"}</td><td>{n(r["share"], ".1f", "%")}</td>'
+            f'<td class="{"neg" if g is not None and g < 0 else ""}">{n(g, "+.1f", "%")}</td>'
+            f'<td>{n(r["growth_next"], "+.1f", "%")}</td><td>{n(r["infl"], ".1f", "%")}</td>'
+            f'<td>{n(r["debt"], ".0f", "%")}</td><td>{fmt(round(r["pc"])) if r["pc"] else "—"}</td></tr>')
+    srows = []
+    for r in c["shift"]:
+        en, ru = NAMES.get(r["iso3"], (r["iso3"], r["iso3"]))
+        vals = [r.get(str(y)) for y in SHIFT_YEARS]
+        known = [v for v in vals if v is not None]
+        trend = "" if len(known) < 2 else ("up" if known[-1] > known[0] else "down")
+        cells = "".join(f'<td>{n(v, ".1f", "%")}</td>' for v in vals)
+        srows.append(f'<tr class="{"home" if r["iso3"] in HOME else ""}"><td>{T(en, ru)}</td>{cells}'
+                     f'<td><span class="arrow {trend}">{"▲" if trend == "up" else "▼" if trend == "down" else ""}</span></td></tr>')
+    return "\n".join(rows), "\n".join(srows)
+
+
 def zones_html(z: dict) -> tuple[str, str]:
     """Rows for the zone-test table (hold / zone / trend per asset) and the 12-month-forward table."""
     if not z:
@@ -206,8 +274,11 @@ def build() -> str:
     bt = backtest_rows(snap)
     zones = json.loads(ZONES.read_text(encoding="utf-8")) if ZONES.exists() else snap.get("zones", {})
     zones = {k: zones[k] for k in ("main", "forward", "new_summary") if k in zones} if zones else {}
+    ctry = countries_data() or snap.get("countries", {})
+    ctry_table, shift_table = countries_html(ctry)
+    world = next((r for r in ctry.get("top", []) if r["iso3"] == "WEOWORLD"), {})
     SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
-                                "backtest": bt, "zones": zones}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                "backtest": bt, "zones": zones, "countries": ctry}, ensure_ascii=False, indent=1), encoding="utf-8")
     zone_table, fwd_table = zones_html(zones)
     ns = zones.get("new_summary", {"market": {"n": 0, "drawdown": 0, "return": 0}, "crypto": {"n": 0, "drawdown": 0, "return": 0}})
     tiles = [
@@ -233,7 +304,9 @@ def build() -> str:
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
         results=results_table(bt), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
-        zone_table=zone_table, fwd_table=fwd_table,
+        zone_table=zone_table, fwd_table=fwd_table, ctry_table=ctry_table, shift_table=shift_table,
+        cyear=ctry.get("year", ""), world_gdp=f"{(world.get('gdp') or 0) / 1000:.0f}",
+        world_growth=f"{world.get('growth') or 0:.1f}",
         nm_n=ns["market"]["n"], nm_dd=ns["market"]["drawdown"], nm_ret=ns["market"]["return"],
         nc_n=ns["crypto"]["n"], nc_dd=ns["crypto"]["drawdown"], nc_ret=ns["crypto"]["return"], asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
     )
@@ -330,6 +403,12 @@ td.px.live::after {{ content: " ●"; color: var(--pos); font-size: 10px; vertic
 .findings {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }}
 .findings > div {{ background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }}
 .findings p {{ margin: 8px 0 0; color: #c3d4e2; font-size: 15px; }}
+table.ctry td:first-child {{ white-space: nowrap; }}
+.rank {{ display: inline-block; width: 26px; color: var(--muted); font-size: 13px; }}
+tr.home td {{ background: rgba(245,177,76,.08); }}
+tr.world td {{ background: rgba(56,189,248,.08); font-weight: 700; }}
+.arrow.up {{ color: var(--pos); }}
+.arrow.down {{ color: var(--neg); }}
 .honest {{ border-left: 3px solid var(--accent2); padding: 4px 0 4px 16px; color: #c3d4e2; margin: 24px 0 0; max-width: 820px; }}
 
 .tree {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }}
@@ -379,7 +458,7 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
   <div class="wrap">
     <a class="brand" href="#">HORIZONFORGE</a>
     <span class="links">
-      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
+      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#countries">[[Countries||Страны]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
     </span>
     <span class="lang" role="group" aria-label="Language">
       <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
@@ -503,6 +582,41 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
     <p class="honest">[[<b>What we take from this:</b> the zone on this page is a description, not a buy signal. The 200-day trend is a risk filter: across 31 markets it reliably made crashes smaller,
       but it did not reliably earn more.||<b>Что мы из этого берём:</b> зона на сайте — это описание, а не сигнал покупки. Тренд 200 дней — фильтр риска: на 31 рынке он устойчиво уменьшал обвалы,
       но не давал устойчиво больше прибыли.]]</p>
+  </div>
+</section>
+
+<section id="countries">
+  <div class="wrap">
+    <h2>[[The world economy, country by country||Мировая экономика по странам]]</h2>
+    <p class="intro">[[In {cyear} the world produces about ${world_gdp} trillion a year and grows by about {world_growth}% (IMF estimate).
+      Data: IMF World Economic Outlook and the World Bank, 217 countries, back to 1960.||В {cyear} году мир производит примерно на ${world_gdp} трлн в год и растёт примерно на {world_growth}% (оценка МВФ).
+      Данные: МВФ World Economic Outlook и Всемирный банк, 217 стран, с 1960 года.]]</p>
+
+    <h3>[[The 20 largest economies — plus Switzerland and Ukraine||20 крупнейших экономик — и Швейцария с Украиной]]</h3>
+    <div class="table-wrap">
+      <table class="ctry">
+        <thead><tr><th>[[Country||Страна]]</th><th>[[GDP, $ bn||ВВП, млрд $]]</th><th>[[Share of world*||Доля мира*]]</th>
+          <th>[[Growth {cyear}||Рост {cyear}]]</th><th>[[Growth next 5 y.**||Рост след. 5 лет**]]</th><th>[[Inflation||Инфляция]]</th>
+          <th>[[State debt, % GDP||Госдолг, % ВВП]]</th><th>[[GDP per person, $||ВВП на человека, $]]</th></tr></thead>
+        <tbody>
+{ctry_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="updated">[[* Share of world output measured at purchasing-power parity (what money actually buys locally). ** IMF forecast, average per year.||* Доля мирового производства по паритету покупательной способности (сколько на деньги реально можно купить в стране). ** Прогноз МВФ, в среднем за год.]]</p>
+
+    <h3>[[Where the world's weight is moving||Куда смещается вес мира]]</h3>
+    <div class="table-wrap">
+      <table class="ctry">
+        <thead><tr><th>[[Share of world economy (PPP)||Доля мировой экономики (ППС)]]</th><th>1980</th><th>2000</th><th>2010</th><th>{cyear}</th><th>[[2031 forecast||2031 прогноз]]</th><th></th></tr></thead>
+        <tbody>
+{shift_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="honest">[[<b>The big picture:</b> in one lifetime the centre of the world economy moved from the Atlantic towards Asia.
+      Next we connect countries through trade and industries — who feeds whom — to see what grows, what shrinks and what it sets in motion.||<b>Общая картина:</b> за одну человеческую жизнь центр мировой экономики сместился от Атлантики к Азии.
+      Дальше свяжем страны торговлей и отраслями — кто кого кормит, — чтобы видеть, что растёт, что убывает и что это запускает.]]</p>
   </div>
 </section>
 

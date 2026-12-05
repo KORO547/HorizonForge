@@ -99,6 +99,8 @@ rate limits, retries and a disk cache) and one local lake (`data/whale/lake/*.pa
 ├── news   Yahoo Finance + Google News headlines per ticker (history accumulates with each run)
 ├── crypto 20 coins, daily OHLCV since 2017 (Binance public data)
 ├── markets 14 world indices, gold, oil, dollar, VIX — daily, S&P 500 since 1927 (Yahoo)
+├── countries World Bank (24 indicators, 217 countries, since 1960) + IMF World Economic Outlook with forecasts
+├── history Shiller monthly US market data since 1871 (price, dividends, earnings, CPI, CAPE)
 └── planned: earnings dates, GDELT, insider trades, European reports
 ```
 
