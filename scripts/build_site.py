@@ -63,7 +63,7 @@ NAMES = {  # iso3 -> (English, Russian) for the countries section
     "ESP": ("Spain", "Испания"), "TUR": ("Türkiye", "Турция"), "IDN": ("Indonesia", "Индонезия"),
     "NLD": ("Netherlands", "Нидерланды"), "SAU": ("Saudi Arabia", "Саудовская Аравия"), "CHE": ("Switzerland", "Швейцария"),
     "POL": ("Poland", "Польша"), "TWN": ("Taiwan", "Тайвань"), "UKR": ("Ukraine", "Украина"),
-    "EU": ("European Union", "Евросоюз"), "WEOWORLD": ("World", "Мир"),
+    "IRN": ("Iran", "Иран"), "EU": ("European Union", "Евросоюз"), "WEOWORLD": ("World", "Мир"),
 }
 HOME = ("CHE", "UKR")  # always shown and highlighted
 SHIFT = ["USA", "EU", "CHN", "IND", "JPN", "RUS", "BRA", "CHE", "UKR"]
@@ -240,6 +240,73 @@ def countries_html(c: dict) -> tuple[str, str]:
     return "\n".join(rows), "\n".join(srows)
 
 
+MIX = [  # energy source column -> (English, Russian)
+    ("oil", "Oil", "Нефть"), ("coal", "Coal", "Уголь"), ("gas", "Gas", "Газ"), ("hydro", "Hydro", "Гидро"),
+    ("nuclear", "Nuclear", "Атом"), ("wind_solar", "Wind + solar", "Ветер + солнце"), ("other", "Bio & other", "Био и другое"),
+]
+MIX_YEARS = [1965, 1990, 2010]
+
+
+def energy_data() -> dict:
+    e = rd("energy_yearly")
+    if e.empty:
+        return {}
+    w = e[e.country == "World"].dropna(subset=["primary_energy_consumption"]).set_index("year")
+    last = int(w.index.max())
+    w = w.assign(wind_solar=w.wind_consumption.fillna(0) + w.solar_consumption.fillna(0),
+                 other=w.biofuel_consumption.fillna(0) + w.other_renewable_consumption.fillna(0))
+    years = MIX_YEARS + [last]
+    mix = [{"key": k, **{str(y): round(100 * float(w.loc[y, f"{k}_consumption" if k not in ("wind_solar", "other") else k])
+                                       / float(w.loc[y, "primary_energy_consumption"]), 1) for y in years}}
+           for k, _, _ in MIX]
+    total = {str(y): round(float(w.loc[y, "primary_energy_consumption"])) for y in years}
+    c = e[e.iso3.notna() & ~e.iso3.astype(str).str.startswith("OWID")]
+    now = c[c.year == last].set_index("iso3")
+    before = c[c.year == last - 10].set_index("iso3")["primary_energy_consumption"]
+    top = now.sort_values("primary_energy_consumption", ascending=False)
+    pick = list(top.index[:15]) + [h for h in HOME if h not in top.index[:15]]
+    world_total = float(w.loc[last, "primary_energy_consumption"])
+    fuels = ["coal", "oil", "gas", "nuclear", "hydro", "wind", "solar"]
+    rows = []
+    for iso in pick:
+        r = now.loc[iso]
+        main = max(fuels, key=lambda f: 0 if pd.isna(r.get(f"{f}_consumption")) else r.get(f"{f}_consumption"))
+        b = before.get(iso)
+        rows.append({"iso3": iso, "name": r["country"], "rank": list(top.index).index(iso) + 1,
+                     "twh": round(float(r.primary_energy_consumption)), "share": round(100 * r.primary_energy_consumption / world_total, 1),
+                     "pp": None if pd.isna(r.energy_per_capita) else round(float(r.energy_per_capita)),
+                     "chg10": None if b is None or pd.isna(b) else round(100 * (r.primary_energy_consumption / b - 1)),
+                     "lowc": None if pd.isna(r.low_carbon_share_elec) else round(float(r.low_carbon_share_elec)), "main": main})
+    return {"last": last, "mix": mix, "total": total, "top": rows}
+
+
+FUEL = {"coal": ("coal", "уголь"), "oil": ("oil", "нефть"), "gas": ("gas", "газ"), "nuclear": ("nuclear", "атом"),
+        "hydro": ("hydro", "гидро"), "wind": ("wind", "ветер"), "solar": ("solar", "солнце")}
+
+
+def energy_html(en_: dict) -> tuple[str, str, str]:
+    if not en_:
+        return "", "", ""
+    years = [str(y) for y in MIX_YEARS] + [str(en_["last"])]
+    head = "".join(f"<th>{y}</th>" for y in years)
+    mrows = []
+    for (k, en, ru), r in zip(MIX, en_["mix"]):
+        mrows.append(f"<tr><td>{T(en, ru)}</td>" + "".join(f"<td>{r[y]:.1f}%</td>" for y in years) + "</tr>")
+    mrows.append(f'<tr class="world"><td>{T("Total, thousand TWh", "Всего, тыс. ТВт·ч")}</td>'
+                 + "".join(f"<td>{en_['total'][y] / 1000:.0f}</td>" for y in years) + "</tr>")
+    crows = []
+    for r in en_["top"]:
+        en, ru = NAMES.get(r["iso3"], (r["name"], r["name"]))
+        ch = r["chg10"]
+        fe, fr = FUEL[r["main"]]
+        crows.append(
+            f'<tr class="{"home" if r["iso3"] in HOME else ""}"><td><span class="rank">{r["rank"]}</span>{T(en, ru)}</td>'
+            f'<td>{fmt(r["twh"])}</td><td>{r["share"]:.1f}%</td><td>{fmt(r["pp"]) if r["pp"] else "—"}</td>'
+            f'<td class="{"pos" if ch and ch > 0 else "neg" if ch and ch < 0 else ""}">{"—" if ch is None else f"{ch:+d}%"}</td>'
+            f'<td>{"—" if r["lowc"] is None else str(r["lowc"]) + "%"}</td><td>{T(fe, fr)}</td></tr>')
+    return head, "\n".join(mrows), "\n".join(crows)
+
+
 def zones_html(z: dict) -> tuple[str, str]:
     """Rows for the zone-test table (hold / zone / trend per asset) and the 12-month-forward table."""
     if not z:
@@ -277,8 +344,10 @@ def build() -> str:
     ctry = countries_data() or snap.get("countries", {})
     ctry_table, shift_table = countries_html(ctry)
     world = next((r for r in ctry.get("top", []) if r["iso3"] == "WEOWORLD"), {})
+    enrg = energy_data() or snap.get("energy", {})
+    mix_head, mix_table, energy_table = energy_html(enrg)
     SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
-                                "backtest": bt, "zones": zones, "countries": ctry}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                "backtest": bt, "zones": zones, "countries": ctry, "energy": enrg}, ensure_ascii=False, indent=1), encoding="utf-8")
     zone_table, fwd_table = zones_html(zones)
     ns = zones.get("new_summary", {"market": {"n": 0, "drawdown": 0, "return": 0}, "crypto": {"n": 0, "drawdown": 0, "return": 0}})
     tiles = [
@@ -304,6 +373,8 @@ def build() -> str:
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
         results=results_table(bt), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
+        mix_head=mix_head, mix_table=mix_table, energy_table=energy_table, elast=enrg.get("last", ""),
+        eprev=(enrg.get("last") or 10) - 10,
         zone_table=zone_table, fwd_table=fwd_table, ctry_table=ctry_table, shift_table=shift_table,
         cyear=ctry.get("year", ""), world_gdp=f"{(world.get('gdp') or 0) / 1000:.0f}",
         world_growth=f"{world.get('growth') or 0:.1f}",
@@ -458,7 +529,7 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
   <div class="wrap">
     <a class="brand" href="#">HORIZONFORGE</a>
     <span class="links">
-      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#countries">[[Countries||Страны]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
+      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#countries">[[Countries||Страны]]</a><a href="#energy">[[Energy||Энергия]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
     </span>
     <span class="lang" role="group" aria-label="Language">
       <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
@@ -617,6 +688,41 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
     <p class="honest">[[<b>The big picture:</b> in one lifetime the centre of the world economy moved from the Atlantic towards Asia.
       Next we connect countries through trade and industries — who feeds whom — to see what grows, what shrinks and what it sets in motion.||<b>Общая картина:</b> за одну человеческую жизнь центр мировой экономики сместился от Атлантики к Азии.
       Дальше свяжем страны торговлей и отраслями — кто кого кормит, — чтобы видеть, что растёт, что убывает и что это запускает.]]</p>
+  </div>
+</section>
+
+<section id="energy">
+  <div class="wrap">
+    <h2>[[Energy — the blood of the economy||Энергия — кровь экономики]]</h2>
+    <p class="intro">[[Every factory, truck and data centre runs on energy, so energy shows where real activity grows and where it fades.
+      Data: Energy Institute Statistical Review, Ember and EIA via Our World in Data, 220 countries.||Каждый завод, грузовик и дата-центр работает на энергии, поэтому энергия показывает, где реальная активность растёт, а где угасает.
+      Данные: Energy Institute Statistical Review, Ember и EIA через Our World in Data, 220 стран.]]</p>
+
+    <h3>[[What the world runs on — share of primary energy||На чём работает мир — доля в первичной энергии]]</h3>
+    <div class="table-wrap">
+      <table class="ctry">
+        <thead><tr><th>[[Source||Источник]]</th>{mix_head}</tr></thead>
+        <tbody>
+{mix_table}
+        </tbody>
+      </table>
+    </div>
+
+    <h3>[[The 15 largest energy users — plus Switzerland and Ukraine||15 крупнейших потребителей энергии — и Швейцария с Украиной]]</h3>
+    <div class="table-wrap">
+      <table class="ctry">
+        <thead><tr><th>[[Country||Страна]]</th><th>[[Energy, TWh||Энергия, ТВт·ч]]</th><th>[[Share of world||Доля мира]]</th>
+          <th>[[Per person, kWh||На человека, кВт·ч]]</th><th>[[Change {eprev}–{elast}||Изменение {eprev}–{elast}]]</th>
+          <th>[[Low-carbon electricity*||Низкоуглеродное электричество*]]</th><th>[[Main source||Главный источник]]</th></tr></thead>
+        <tbody>
+{energy_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="updated">[[Year {elast}. * Share of electricity from nuclear, hydro, wind, solar and other renewables. Electricity from water, atoms, wind and sun is counted as the fuel a thermal plant would need to make it.||Год {elast}. * Доля электричества из атома, гидро, ветра, солнца и других возобновляемых источников. Электричество из воды, атома, ветра и солнца считается по количеству топлива, которое понадобилось бы тепловой станции.]]</p>
+    <p class="honest">[[<b>Where energy flows:</b> in ten years Asia — China, India, Indonesia, Türkiye — added the most, while Europe and Japan use less than before. Ukraine uses half as much as ten years ago — the war.
+      The world still gets about four fifths of its energy from oil, coal and gas; wind and solar grow fast but from a small base.||<b>Куда течёт энергия:</b> за десять лет больше всего прибавила Азия — Китай, Индия, Индонезия, Турция, — а Европа и Япония потребляют меньше, чем раньше. Украина — вдвое меньше, чем десять лет назад: война.
+      Мир по-прежнему получает около четырёх пятых энергии из нефти, угля и газа; ветер и солнце растут быстро, но с малой базы.]]</p>
   </div>
 </section>
 
