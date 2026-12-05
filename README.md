@@ -1,5 +1,7 @@
 # HorizonForge
 
+**Website:** https://horizonforge-data.github.io/HorizonForge/ — the whale, its data and the honest results on one page.
+
 A personal research project: can machine learning pick US stocks (and crypto) that beat the market?
 Built in Python with LightGBM, pandas and scikit-learn, with a Streamlit dashboard and a PostgreSQL/SQLite data layer.
 
@@ -120,7 +122,8 @@ src/backtest/    backtests; honest_backtest.py is the reference one
 src/crypto/      crypto models
 src/dashboard/   Streamlit app
 src/database/    database schema and loaders
-docs/            charts used in this README
+docs/            website (GitHub Pages, built by scripts/build_site.py) and charts
+scripts/         site builder
 ```
 
 Older scripts in `src/backtest/` (`walkforward_*`, `improved_backtest_*`) are kept for history; they contain
