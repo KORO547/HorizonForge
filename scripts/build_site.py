@@ -9,6 +9,7 @@ EN, RU and "bridge" (English with the Russian line under it, for learning Englis
 from __future__ import annotations
 
 import html
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LAKE = ROOT / "data" / "whale" / "lake"
 RES = ROOT / "results" / "honest_backtest"
 OUT = ROOT / "docs" / "index.html"
+# Snapshot of numbers that only exist on the main machine (SEC lake, news history, backtest results),
+# so the daily GitHub Actions run (prices + macro only) can rebuild the page without them.
+SNAP = ROOT / "docs" / "stats.json"
 REPO = "https://github.com/horizonforge-data/HorizonForge"
 
 STRATEGIES = [  # (row in summary.csv, English label, Russian label, highlight)
@@ -93,6 +97,7 @@ def lake_stats() -> dict:
         "markets": w.symbol.nunique() if not w.empty else 0,
         "updated": runs.time_utc.max()[:10] if not runs.empty else "—",
         "macro_rows": macro, "crypto": c, "world": w,
+        "_have": {"sec": not f.empty, "news": not n.empty},
     }
 
 
@@ -147,22 +152,35 @@ def macro_cards(rows) -> str:
     return "\n".join(out)
 
 
-def results_table() -> str:
+def backtest_rows(snap: dict) -> list:
+    if not (RES / "summary.csv").exists():
+        return snap.get("backtest", [])
     df = pd.read_csv(RES / "summary.csv", index_col=0, encoding="utf-8-sig")
+    return [[en, ru, hi, float(df.loc[k, "CAGR, %"]), float(df.loc[k, "Sharpe"]), float(df.loc[k, "Макс. просадка, %"])]
+            for k, en, ru, hi in STRATEGIES]
+
+
+def results_table(data: list) -> str:
     rows = []
-    for key, en, ru, hi in STRATEGIES:
-        r = df.loc[key]
-        cagr = r["CAGR, %"]
+    for en, ru, hi, cagr, sharpe, dd in data:
         rows.append(
             f'<tr class="{"hi" if hi else ""}"><td>{T(en, ru)}</td>'
             f'<td class="{"neg" if cagr < 0 else ""}">{cagr:+.1f}%</td>'
-            f'<td>{r["Sharpe"]:.2f}</td><td>{r["Макс. просадка, %"]:.1f}%</td></tr>'
+            f'<td>{sharpe:.2f}</td><td>{dd:.1f}%</td></tr>'
         )
     return "\n".join(rows)
 
 
 def build() -> str:
     s = lake_stats()
+    snap = json.loads(SNAP.read_text(encoding="utf-8")) if SNAP.exists() else {}
+    for group, keys in {"sec": ["facts", "companies", "filings"], "news": ["news", "news_tickers"]}.items():
+        for k in keys:
+            if not s["_have"][group] and k in snap:
+                s[k] = snap[k]
+    bt = backtest_rows(snap)
+    SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
+                                "backtest": bt}, ensure_ascii=False, indent=1), encoding="utf-8")
     tiles = [
         (fmt(s["prices"]), T("daily prices", "дневных цен"),
          T(f"{s['coins']} coins since 2017, {s['markets']} world markets since 1927",
@@ -184,7 +202,7 @@ def build() -> str:
     day = (asof - HALVING).days
     page = TEMPLATE.format(
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
-        results=results_table(), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
+        results=results_table(bt), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
         asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
     )
