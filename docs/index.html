@@ -82,6 +82,12 @@ td.px.live::after { content: " ●"; color: var(--pos); font-size: 10px; vertica
 .cycle .bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 12px 0 8px; }
 .cycle .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
 .cycle p { margin: 0; color: #c3d4e2; font-size: 15px; }
+#test td small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+#test td.best { color: var(--pos); font-weight: 700; }
+.since { color: var(--muted); font-size: 13px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }
+.findings > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+.findings p { margin: 8px 0 0; color: #c3d4e2; font-size: 15px; }
 .honest { border-left: 3px solid var(--accent2); padding: 4px 0 4px 16px; color: #c3d4e2; margin: 24px 0 0; max-width: 820px; }
 
 .tree { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
@@ -131,7 +137,7 @@ footer { padding-block: 36px; color: var(--muted); font-size: 14px; }
   <div class="wrap">
     <a class="brand" href="#">HORIZONFORGE</a>
     <span class="links">
-      <a href="#markets"><span class="t"><span class="en">Markets</span><span class="ru">Рынки</span></span></a><a href="#data"><span class="t"><span class="en">Data</span><span class="ru">Данные</span></span></a><a href="#results"><span class="t"><span class="en">Results</span><span class="ru">Результаты</span></span></a><a href="#next"><span class="t"><span class="en">Roadmap</span><span class="ru">План</span></span></a>
+      <a href="#markets"><span class="t"><span class="en">Markets</span><span class="ru">Рынки</span></span></a><a href="#test"><span class="t"><span class="en">Test</span><span class="ru">Проверка</span></span></a><a href="#data"><span class="t"><span class="en">Data</span><span class="ru">Данные</span></span></a><a href="#results"><span class="t"><span class="en">Results</span><span class="ru">Результаты</span></span></a><a href="#next"><span class="t"><span class="en">Roadmap</span><span class="ru">План</span></span></a>
     </span>
     <span class="lang" role="group" aria-label="Language">
       <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
@@ -217,9 +223,71 @@ footer { padding-block: 36px; color: var(--muted); font-size: 14px; }
       </table>
     </div>
 
-    <p class="honest"><span class="t"><span class="en"><b>Honestly:</b> "low in its range" does not mean "buy". Our backtest below showed that a model can look smart and still lose to simply holding the market.
-      A zone becomes a buying window only after the rule passes the same honest test. Not investment advice.</span><span class="ru"><b>Честно:</b> «внизу диапазона» не значит «покупай». Наш бэктест ниже показал: модель может выглядеть умной и всё равно проиграть простому удержанию рынка.
-      Зона станет окном покупки, только когда правило пройдёт ту же честную проверку. Не инвестиционный совет.</span></span></p>
+    <p class="honest"><span class="t"><span class="en"><b>Honestly:</b> "low in its range" does not mean "buy". We tested it on up to 98 years of data — see below.
+      Not investment advice.</span><span class="ru"><b>Честно:</b> «внизу диапазона» не значит «покупай». Мы проверили это на данных до 98 лет — смотри ниже.
+      Не инвестиционный совет.</span></span></p>
+  </div>
+</section>
+
+<section id="test">
+  <div class="wrap">
+    <h2><span class="t"><span class="en">Do the zones work? The test</span><span class="ru">Работают ли зоны? Проверка</span></span></h2>
+    <p class="intro"><span class="t"><span class="en">Three simple rules, parameters fixed in advance. Every decision uses only past data and is executed the next day, with trading costs.
+      Cash earns nothing and index prices exclude dividends.</span><span class="ru">Три простых правила, параметры заданы заранее. Каждое решение — только по прошлым данным, сделка на следующий день, с комиссиями.
+      Наличные без процентов, индексы без дивидендов.</span></span></p>
+
+    <div class="howto">
+      <p><span class="t"><span class="en"><b>Hold.</b> Buy once and never sell.</span><span class="ru"><b>Держать.</b> Купить один раз и не продавать.</span></span></p>
+      <p><span class="t"><span class="en"><b>Zone.</b> Buy in the bottom third of the 1-year range, sell in the top third: "buy low, sell high".</span><span class="ru"><b>Зона.</b> Покупать в нижней трети диапазона года, продавать в верхней: «купи дёшево, продай дорого».</span></span></p>
+      <p><span class="t"><span class="en"><b>Trend.</b> Be in the market only while the price is above its 200-day average, otherwise cash.</span><span class="ru"><b>Тренд.</b> Быть в рынке, только пока цена выше средней за 200 дней, иначе в деньгах.</span></span></p>
+    </div>
+
+    <h3><span class="t"><span class="en">Return per year · worst fall</span><span class="ru">Доходность в год · худшее падение</span></span></h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th><span class="t"><span class="en">Market, since</span><span class="ru">Рынок, с года</span></span></th><th><span class="t"><span class="en">Hold</span><span class="ru">Держать</span></span></th><th><span class="t"><span class="en">Zone</span><span class="ru">Зона</span></span></th><th><span class="t"><span class="en">Trend</span><span class="ru">Тренд</span></span></th></tr></thead>
+        <tbody>
+<tr><td><span class="t"><span class="en">S&P 500</span><span class="ru">S&P 500</span></span> <span class="since">1928–</span></td><td class="">+6.0%<small>-86%</small></td><td class="">-0.5%<small>-84%</small></td><td class="best">+6.3%<small>-52%</small></td></tr>
+<tr><td><span class="t"><span class="en">DAX</span><span class="ru">DAX</span></span> <span class="since">1988–</span></td><td class="best">+8.1%<small>-73%</small></td><td class="">+0.5%<small>-68%</small></td><td class="">+7.2%<small>-36%</small></td></tr>
+<tr><td><span class="t"><span class="en">SMI</span><span class="ru">SMI</span></span> <span class="since">1991–</span></td><td class="best">+6.4%<small>-56%</small></td><td class="">+1.2%<small>-62%</small></td><td class="">+5.0%<small>-42%</small></td></tr>
+<tr><td><span class="t"><span class="en">Nikkei 225</span><span class="ru">Nikkei 225</span></span> <span class="since">1966–</span></td><td class="best">+6.3%<small>-82%</small></td><td class="">+0.6%<small>-84%</small></td><td class="">+6.0%<small>-33%</small></td></tr>
+<tr><td><span class="t"><span class="en">Gold</span><span class="ru">Золото</span></span> <span class="since">2001–</span></td><td class="best">+10.9%<small>-44%</small></td><td class="">+1.1%<small>-35%</small></td><td class="">+7.7%<small>-41%</small></td></tr>
+<tr><td><span class="t"><span class="en">Bitcoin</span><span class="ru">Биткоин</span></span> <span class="since">2018–</span></td><td class="">+26.2%<small>-77%</small></td><td class="">-3.3%<small>-69%</small></td><td class="best">+32.4%<small>-64%</small></td></tr>
+<tr><td><span class="t"><span class="en">Ethereum</span><span class="ru">Эфириум</span></span> <span class="since">2018–</span></td><td class="">+19.7%<small>-79%</small></td><td class="">+5.0%<small>-74%</small></td><td class="best">+39.3%<small>-74%</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="findings">
+      <div><b><span class="t"><span class="en">"Buy low, sell high" lost everywhere.</span><span class="ru">«Купи дёшево, продай дорого» проиграло везде.</span></span></b>
+        <p><span class="t"><span class="en">On all 7 markets and with every threshold we tried. It sells too early: strong markets spend most of their time near the top of their range and keep rising.</span><span class="ru">На всех 7 рынках и при всех порогах, что мы пробовали. Правило продаёт слишком рано: сильный рынок большую часть времени стоит у верха диапазона и продолжает расти.</span></span></p></div>
+      <div><b><span class="t"><span class="en">The trend rule did not earn more on stocks — but it cut the crashes.</span><span class="ru">Правило тренда не заработало больше на акциях, зато смягчило обвалы.</span></span></b>
+        <p><span class="t"><span class="en">S&amp;P 500 since 1928: about the same return, but the worst fall was −52% instead of −86%. On Bitcoin and Ethereum it earned more, but that is only 8 years and two cycles.</span><span class="ru">S&amp;P 500 с 1928 года: доходность почти та же, а худшее падение −52% вместо −86%. На биткоине и эфире оно заработало больше, но это всего 8 лет и два цикла.</span></span></p></div>
+      <div><b><span class="t"><span class="en">Being low in the range says little about the next year.</span><span class="ru">Положение внизу диапазона мало говорит о следующем годе.</span></span></b>
+        <p><span class="t"><span class="en">After a "high" zone stocks rose about as often as after a "low" one. Gold did best after "high". Bitcoin is the exception (81% after "low"), but it has had only two bear markets.</span><span class="ru">После зоны «вверху» акции росли примерно так же часто, как после «внизу». Золото лучше всего росло после «вверху». Исключение — биткоин (81% после «внизу»), но у него было всего два медвежьих рынка.</span></span></p></div>
+    </div>
+
+    <h3><span class="t"><span class="en">What happened in the next 12 months, by zone</span><span class="ru">Что было в следующие 12 месяцев, по зонам</span></span></h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th><span class="t"><span class="en">Market</span><span class="ru">Рынок</span></span></th><th><span class="t"><span class="en">Low</span><span class="ru">Внизу</span></span></th><th><span class="t"><span class="en">Middle</span><span class="ru">Середина</span></span></th><th><span class="t"><span class="en">High</span><span class="ru">Вверху</span></span></th></tr></thead>
+        <tbody>
+<tr><td><span class="t"><span class="en">S&P 500</span><span class="ru">S&P 500</span></span></td><td>65%<small>+12%</small></td><td>66%<small>+10%</small></td><td>72%<small>+9%</small></td></tr>
+<tr><td><span class="t"><span class="en">DAX</span><span class="ru">DAX</span></span></td><td>70%<small>+17%</small></td><td>71%<small>+12%</small></td><td>68%<small>+12%</small></td></tr>
+<tr><td><span class="t"><span class="en">SMI</span><span class="ru">SMI</span></span></td><td>70%<small>+9%</small></td><td>63%<small>+8%</small></td><td>70%<small>+7%</small></td></tr>
+<tr><td><span class="t"><span class="en">Nikkei 225</span><span class="ru">Nikkei 225</span></span></td><td>58%<small>+7%</small></td><td>60%<small>+6%</small></td><td>70%<small>+9%</small></td></tr>
+<tr><td><span class="t"><span class="en">Gold</span><span class="ru">Золото</span></span></td><td>58%<small>+5%</small></td><td>73%<small>+8%</small></td><td>80%<small>+17%</small></td></tr>
+<tr><td><span class="t"><span class="en">Bitcoin</span><span class="ru">Биткоин</span></span></td><td>81%<small>+51%</small></td><td>60%<small>+61%</small></td><td>60%<small>+24%</small></td></tr>
+<tr><td><span class="t"><span class="en">Ethereum</span><span class="ru">Эфириум</span></span></td><td>72%<small>+28%</small></td><td>52%<small>+16%</small></td><td>54%<small>+27%</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="updated"><span class="t"><span class="en">Big number: share of days after which the price was higher 12 months later. Small: the typical (median) 12-month change.
+      Windows overlap, so this describes the past rather than proving anything.</span><span class="ru">Крупно — доля дней, после которых цена через 12 месяцев была выше. Мелко — типичное (медианное) изменение за 12 месяцев.
+      Окна перекрываются, поэтому это описание прошлого, а не доказательство.</span></span></p>
+    <p class="honest"><span class="t"><span class="en"><b>What we take from this:</b> the zone on this page is a description, not a buy signal. The 200-day trend is a risk filter worth studying further —
+      next we add interest on cash, dividends and an out-of-sample check on markets it has never seen.</span><span class="ru"><b>Что мы из этого берём:</b> зона на сайте — это описание, а не сигнал покупки. Тренд 200 дней — фильтр риска, который стоит изучать дальше:
+      следующим шагом добавим проценты на наличные, дивиденды и проверку на рынках, которых правило ещё не видело.</span></span></p>
   </div>
 </section>
 
@@ -233,7 +301,7 @@ footer { padding-block: 36px; color: var(--muted); font-size: 14px; }
 <div class="tile"><p class="num">204 869</p><p class="lbl"><span class="t"><span class="en">daily prices</span><span class="ru">дневных цен</span></span></p><p class="sub"><span class="t"><span class="en">20 coins since 2017, 14 world markets since 1927</span><span class="ru">20 монет с 2017 года, 14 мировых рынков с 1927 года</span></span></p></div>
 <div class="tile"><p class="num">322 660</p><p class="lbl"><span class="t"><span class="en">fundamental facts</span><span class="ru">цифр из отчётов</span></span></p><p class="sub"><span class="t"><span class="en">from 10-K / 10-Q reports of 170 companies</span><span class="ru">из отчётов 10-K / 10-Q 170 компаний</span></span></p></div>
 <div class="tile"><p class="num">247 826</p><p class="lbl"><span class="t"><span class="en">SEC filings</span><span class="ru">документов SEC</span></span></p><p class="sub"><span class="t"><span class="en">annual reports, 8-K news, insider trades</span><span class="ru">годовые отчёты, новости 8-K, сделки инсайдеров</span></span></p></div>
-<div class="tile"><p class="num">73 567</p><p class="lbl"><span class="t"><span class="en">macro data points</span><span class="ru">точек макроэкономики</span></span></p><p class="sub"><span class="t"><span class="en">12 FRED series, back to 1919</span><span class="ru">12 рядов FRED, с 1919 года</span></span></p></div>
+<div class="tile"><p class="num">73 552</p><p class="lbl"><span class="t"><span class="en">macro data points</span><span class="ru">точек макроэкономики</span></span></p><p class="sub"><span class="t"><span class="en">12 FRED series, back to 1919</span><span class="ru">12 рядов FRED, с 1919 года</span></span></p></div>
 <div class="tile"><p class="num">16 857</p><p class="lbl"><span class="t"><span class="en">news headlines</span><span class="ru">заголовков новостей</span></span></p><p class="sub"><span class="t"><span class="en">for 186 tickers, growing every run</span><span class="ru">по 186 тикерам, растёт с каждым запуском</span></span></p></div>
     </div>
     <p class="updated"><span class="t"><span class="en">Last whale run</span><span class="ru">Последний запуск кита</span></span>: 2026-12-05</p>
@@ -301,12 +369,12 @@ footer { padding-block: 36px; color: var(--muted); font-size: 14px; }
     <h2><span class="t"><span class="en">Macro pulse</span><span class="ru">Пульс экономики</span></span></h2>
     <p class="intro"><span class="t"><span class="en">Latest values from FRED, with the change over the past year.</span><span class="ru">Последние значения из FRED и изменение за год.</span></span></p>
     <div class="macros">
-<div class="macro"><p class="k"><span class="t"><span class="en">10-year Treasury</span><span class="ru">10-летние облигации США</span></span></p><p class="v">5.08%</p><span class="delta">▲ 1.02 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">03.12.2026</p></div>
-<div class="macro"><p class="k"><span class="t"><span class="en">10y – 2y spread</span><span class="ru">Разница 10 и 2 лет</span></span></p><p class="v">0.22pp</p><span class="delta">▼ 0.37 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">04.12.2026</p></div>
+<div class="macro"><p class="k"><span class="t"><span class="en">10-year Treasury</span><span class="ru">10-летние облигации США</span></span></p><p class="v">4.93%</p><span class="delta">▲ 0.91 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">30.11.2026</p></div>
+<div class="macro"><p class="k"><span class="t"><span class="en">10y – 2y spread</span><span class="ru">Разница 10 и 2 лет</span></span></p><p class="v">0.19pp</p><span class="delta">▼ 0.36 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">30.11.2026</p></div>
 <div class="macro"><p class="k"><span class="t"><span class="en">Fed funds rate</span><span class="ru">Ставка ФРС</span></span></p><p class="v">3.88%</p><span class="delta">• 0.00 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">01.11.2026</p></div>
-<div class="macro"><p class="k"><span class="t"><span class="en">VIX</span><span class="ru">VIX, индекс страха</span></span></p><p class="v">18.5</p><span class="delta">▲ 2.4 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">03.12.2026</p></div>
+<div class="macro"><p class="k"><span class="t"><span class="en">VIX</span><span class="ru">VIX, индекс страха</span></span></p><p class="v">19.3</p><span class="delta">▲ 2.0 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">01.12.2026</p></div>
 <div class="macro"><p class="k"><span class="t"><span class="en">WTI oil</span><span class="ru">Нефть WTI</span></span></p><p class="v">$86.7</p><span class="delta">▲ 27.2 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">01.12.2026</p></div>
-<div class="macro"><p class="k"><span class="t"><span class="en">High-yield spread</span><span class="ru">Спред мусорных облигаций</span></span></p><p class="v">3.48pp</p><span class="delta">▲ 0.59 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">03.12.2026</p></div>
+<div class="macro"><p class="k"><span class="t"><span class="en">High-yield spread</span><span class="ru">Спред мусорных облигаций</span></span></p><p class="v">3.51pp</p><span class="delta">▲ 0.57 <span class="t"><span class="en">vs 1y ago</span><span class="ru">за год</span></span></span><p class="date">01.12.2026</p></div>
     </div>
   </div>
 </section>

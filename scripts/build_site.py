@@ -19,6 +19,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 LAKE = ROOT / "data" / "whale" / "lake"
 RES = ROOT / "results" / "honest_backtest"
+ZONES = ROOT / "results" / "zones" / "summary.json"  # made by scripts/zone_backtest.py
 OUT = ROOT / "docs" / "index.html"
 # Snapshot of numbers that only exist on the main machine (SEC lake, news history, backtest results),
 # so the daily GitHub Actions run (prices + macro only) can rebuild the page without them.
@@ -171,6 +172,30 @@ def results_table(data: list) -> str:
     return "\n".join(rows)
 
 
+def zones_html(z: dict) -> tuple[str, str]:
+    """Rows for the zone-test table (hold / zone / trend per asset) and the 12-month-forward table."""
+    if not z:
+        return "", ""
+    by = {}
+    for r in z["main"]:
+        by.setdefault((r["en"], r["ru"], r["start"][:4]), {})[r["rule"]] = r
+    rows = []
+    for (en, ru, start), d in by.items():
+        best = max(d.values(), key=lambda r: r["cagr"])["rule"]
+        cells = "".join(
+            f'<td class="{"best" if k == best else ""}">{d[k]["cagr"]:+.1f}%<small>{d[k]["max_dd"]:.0f}%</small></td>'
+            for k in ("hold", "zone", "trend"))
+        rows.append(f'<tr><td>{T(en, ru)} <span class="since">{start}–</span></td>{cells}</tr>')
+    fwd = {}
+    for r in z["forward"]:
+        fwd.setdefault((r["en"], r["ru"]), {})[r["zone"]] = r
+    frows = []
+    for (en, ru), d in fwd.items():
+        cells = "".join(f'<td>{d[k]["pos_share"]:.0f}%<small>{d[k]["median"]:+.0f}%</small></td>' for k in ("low", "mid", "high"))
+        frows.append(f"<tr><td>{T(en, ru)}</td>{cells}</tr>")
+    return "\n".join(rows), "\n".join(frows)
+
+
 def build() -> str:
     s = lake_stats()
     snap = json.loads(SNAP.read_text(encoding="utf-8")) if SNAP.exists() else {}
@@ -179,8 +204,11 @@ def build() -> str:
             if not s["_have"][group] and k in snap:
                 s[k] = snap[k]
     bt = backtest_rows(snap)
+    zones = json.loads(ZONES.read_text(encoding="utf-8")) if ZONES.exists() else snap.get("zones", {})
+    zones = {k: zones[k] for k in ("main", "forward")} if zones else {}
     SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
-                                "backtest": bt}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                "backtest": bt, "zones": zones}, ensure_ascii=False, indent=1), encoding="utf-8")
+    zone_table, fwd_table = zones_html(zones)
     tiles = [
         (fmt(s["prices"]), T("daily prices", "дневных цен"),
          T(f"{s['coins']} coins since 2017, {s['markets']} world markets since 1927",
@@ -204,7 +232,7 @@ def build() -> str:
         tiles=tiles_html, updated=html.escape(s["updated"]), macro=macro_cards(s["macro_rows"]),
         results=results_table(bt), repo=REPO, built=datetime.now(timezone.utc).strftime("%d.%m.%Y"),
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
-        asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
+        zone_table=zone_table, fwd_table=fwd_table, asof=f"{asof:%d.%m.%Y}", cycle_day=day, cycle_pct=min(100, round(100 * day / 1460)),
     )
     return re.sub(r"\[\[(.+?)\|\|(.+?)\]\]", lambda m: T(m.group(1), m.group(2)), page, flags=re.S)
 
@@ -293,6 +321,12 @@ td.px.live::after {{ content: " ●"; color: var(--pos); font-size: 10px; vertic
 .cycle .bar {{ height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 12px 0 8px; }}
 .cycle .bar i {{ display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
 .cycle p {{ margin: 0; color: #c3d4e2; font-size: 15px; }}
+#test td small {{ display: block; color: var(--muted); font-size: 12px; font-weight: 400; }}
+#test td.best {{ color: var(--pos); font-weight: 700; }}
+.since {{ color: var(--muted); font-size: 13px; }}
+.findings {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }}
+.findings > div {{ background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }}
+.findings p {{ margin: 8px 0 0; color: #c3d4e2; font-size: 15px; }}
 .honest {{ border-left: 3px solid var(--accent2); padding: 4px 0 4px 16px; color: #c3d4e2; margin: 24px 0 0; max-width: 820px; }}
 
 .tree {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }}
@@ -342,7 +376,7 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
   <div class="wrap">
     <a class="brand" href="#">HORIZONFORGE</a>
     <span class="links">
-      <a href="#markets">[[Markets||Рынки]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
+      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
     </span>
     <span class="lang" role="group" aria-label="Language">
       <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
@@ -409,9 +443,59 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
       </table>
     </div>
 
-    <p class="honest">[[<b>Honestly:</b> "low in its range" does not mean "buy". Our backtest below showed that a model can look smart and still lose to simply holding the market.
-      A zone becomes a buying window only after the rule passes the same honest test. Not investment advice.||<b>Честно:</b> «внизу диапазона» не значит «покупай». Наш бэктест ниже показал: модель может выглядеть умной и всё равно проиграть простому удержанию рынка.
-      Зона станет окном покупки, только когда правило пройдёт ту же честную проверку. Не инвестиционный совет.]]</p>
+    <p class="honest">[[<b>Honestly:</b> "low in its range" does not mean "buy". We tested it on up to 98 years of data — see below.
+      Not investment advice.||<b>Честно:</b> «внизу диапазона» не значит «покупай». Мы проверили это на данных до 98 лет — смотри ниже.
+      Не инвестиционный совет.]]</p>
+  </div>
+</section>
+
+<section id="test">
+  <div class="wrap">
+    <h2>[[Do the zones work? The test||Работают ли зоны? Проверка]]</h2>
+    <p class="intro">[[Three simple rules, parameters fixed in advance. Every decision uses only past data and is executed the next day, with trading costs.
+      Cash earns nothing and index prices exclude dividends.||Три простых правила, параметры заданы заранее. Каждое решение — только по прошлым данным, сделка на следующий день, с комиссиями.
+      Наличные без процентов, индексы без дивидендов.]]</p>
+
+    <div class="howto">
+      <p>[[<b>Hold.</b> Buy once and never sell.||<b>Держать.</b> Купить один раз и не продавать.]]</p>
+      <p>[[<b>Zone.</b> Buy in the bottom third of the 1-year range, sell in the top third: "buy low, sell high".||<b>Зона.</b> Покупать в нижней трети диапазона года, продавать в верхней: «купи дёшево, продай дорого».]]</p>
+      <p>[[<b>Trend.</b> Be in the market only while the price is above its 200-day average, otherwise cash.||<b>Тренд.</b> Быть в рынке, только пока цена выше средней за 200 дней, иначе в деньгах.]]</p>
+    </div>
+
+    <h3>[[Return per year · worst fall||Доходность в год · худшее падение]]</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>[[Market, since||Рынок, с года]]</th><th>[[Hold||Держать]]</th><th>[[Zone||Зона]]</th><th>[[Trend||Тренд]]</th></tr></thead>
+        <tbody>
+{zone_table}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="findings">
+      <div><b>[["Buy low, sell high" lost everywhere.||«Купи дёшево, продай дорого» проиграло везде.]]</b>
+        <p>[[On all 7 markets and with every threshold we tried. It sells too early: strong markets spend most of their time near the top of their range and keep rising.||На всех 7 рынках и при всех порогах, что мы пробовали. Правило продаёт слишком рано: сильный рынок большую часть времени стоит у верха диапазона и продолжает расти.]]</p></div>
+      <div><b>[[The trend rule did not earn more on stocks — but it cut the crashes.||Правило тренда не заработало больше на акциях, зато смягчило обвалы.]]</b>
+        <p>[[S&amp;P 500 since 1928: about the same return, but the worst fall was −52% instead of −86%. On Bitcoin and Ethereum it earned more, but that is only 8 years and two cycles.||S&amp;P 500 с 1928 года: доходность почти та же, а худшее падение −52% вместо −86%. На биткоине и эфире оно заработало больше, но это всего 8 лет и два цикла.]]</p></div>
+      <div><b>[[Being low in the range says little about the next year.||Положение внизу диапазона мало говорит о следующем годе.]]</b>
+        <p>[[After a "high" zone stocks rose about as often as after a "low" one. Gold did best after "high". Bitcoin is the exception (81% after "low"), but it has had only two bear markets.||После зоны «вверху» акции росли примерно так же часто, как после «внизу». Золото лучше всего росло после «вверху». Исключение — биткоин (81% после «внизу»), но у него было всего два медвежьих рынка.]]</p></div>
+    </div>
+
+    <h3>[[What happened in the next 12 months, by zone||Что было в следующие 12 месяцев, по зонам]]</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>[[Market||Рынок]]</th><th>[[Low||Внизу]]</th><th>[[Middle||Середина]]</th><th>[[High||Вверху]]</th></tr></thead>
+        <tbody>
+{fwd_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="updated">[[Big number: share of days after which the price was higher 12 months later. Small: the typical (median) 12-month change.
+      Windows overlap, so this describes the past rather than proving anything.||Крупно — доля дней, после которых цена через 12 месяцев была выше. Мелко — типичное (медианное) изменение за 12 месяцев.
+      Окна перекрываются, поэтому это описание прошлого, а не доказательство.]]</p>
+    <p class="honest">[[<b>What we take from this:</b> the zone on this page is a description, not a buy signal. The 200-day trend is a risk filter worth studying further —
+      next we add interest on cash, dividends and an out-of-sample check on markets it has never seen.||<b>Что мы из этого берём:</b> зона на сайте — это описание, а не сигнал покупки. Тренд 200 дней — фильтр риска, который стоит изучать дальше:
+      следующим шагом добавим проценты на наличные, дивиденды и проверку на рынках, которых правило ещё не видело.]]</p>
   </div>
 </section>
 
