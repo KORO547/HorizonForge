@@ -1,62 +1,48 @@
-  # Every day: fetch fresh prices and macro data, rebuild the
-  website, commit it if anything changed.
-  name: Daily site update
+# Every day: fetch fresh prices and macro data, rebuild the website, commit it if anything changed.
+# Runs on GitHub's servers — the laptop does not need to be on.
+# SEC reports, news history and backtest results come from docs/stats.json (made on the main machine).
+name: Daily site update
 
-  on:
-    schedule:
-      - cron: "30 6 * * *"   # 07:30 Zug time
-    workflow_dispatch:
+on:
+  schedule:
+    - cron: "30 6 * * *"   # 06:30 UTC = 07:30 Zug (winter), after US and Asian closes
+  workflow_dispatch:        # "Run workflow" button in the Actions tab
 
-  permissions:
-    contents: write
+permissions:
+  contents: write
 
-  concurrency:
-    group: daily-site
-    cancel-in-progress: false
+concurrency:
+  group: daily-site
+  cancel-in-progress: false
 
-  jobs:
-    update:
-      runs-on: ubuntu-latest
-      timeout-minutes: 20
-      steps:
-        - uses: actions/checkout@v4
-        - uses: actions/setup-python@v5
-          with:
-            python-version: "3.12"
-        - name: Install
-          run: pip install pandas pyarrow requests duckdb
-  python-dotenv
-        - name: Swallow fresh data
-          run: |
-            python -m src.whale run crypto
-            python -m src.whale run markets
-            python -m src.whale run macro
-        - name: Rebuild site
-          run: python scripts/build_site.py
-        - name: Commit if changed
-          run: |
-            git config user.name "horizonforge-bot"
-            git config user.email
-  "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs
-            python-version: "3.12"
-        - name: Install
-          run: pip install pandas pyarrow requests duckdb
-  python-dotenv
-        - name: Swallow fresh data
-          run: |
-            python -m src.whale run crypto
-            python -m src.whale run markets
-            python -m src.whale run macro
-        - name: Rebuild site
-          run: python scripts/build_site.py
-        - name: Commit if changed
-          run: |
-            git config user.name "horizonforge-bot"
-            git config user.email
-  "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs
-            if git diff --cached --quiet; then echo "No changes";
-  exit 0; fi
-            git commit -m "Daily site update $(date -u +%Y-%m-%d)"
-            git push
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pandas pyarrow requests duckdb python-dotenv
+
+      - name: Swallow fresh data
+        run: |
+          python -m src.whale run crypto
+          python -m src.whale run markets
+          python -m src.whale run macro
+
+      - name: Rebuild site
+        run: python scripts/build_site.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "horizonforge-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Daily site update $(date -u +%Y-%m-%d)"
+          git push
