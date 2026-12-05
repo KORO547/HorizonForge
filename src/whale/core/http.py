@@ -22,6 +22,7 @@ HOST_INTERVAL = {
     "query1.finance.yahoo.com": 1.0,
     "api.worldbank.org": 0.5,
     "www.imf.org": 1.0,
+    "comtradeapi.un.org": 1.6,  # public preview: ~1 request per second or it answers 429
 }
 
 

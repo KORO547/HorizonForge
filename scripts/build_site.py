@@ -64,6 +64,8 @@ NAMES = {  # iso3 -> (English, Russian) for the countries section
     "NLD": ("Netherlands", "Нидерланды"), "SAU": ("Saudi Arabia", "Саудовская Аравия"), "CHE": ("Switzerland", "Швейцария"),
     "POL": ("Poland", "Польша"), "TWN": ("Taiwan", "Тайвань"), "UKR": ("Ukraine", "Украина"),
     "IRN": ("Iran", "Иран"), "EU": ("European Union", "Евросоюз"), "WEOWORLD": ("World", "Мир"),
+    "HKG": ("Hong Kong", "Гонконг"), "ARE": ("UAE", "ОАЭ"), "SGP": ("Singapore", "Сингапур"),
+    "BEL": ("Belgium", "Бельгия"), "VNM": ("Vietnam", "Вьетнам"), "ROU": ("Romania", "Румыния"),
 }
 HOME = ("CHE", "UKR")  # always shown and highlighted
 SHIFT = ["USA", "EU", "CHN", "IND", "JPN", "RUS", "BRA", "CHE", "UKR"]
@@ -307,6 +309,69 @@ def energy_html(en_: dict) -> tuple[str, str, str]:
     return head, "\n".join(mrows), "\n".join(crows)
 
 
+HS = {  # HS chapter -> (short English, Russian)
+    "01": ("live animals", "живые животные"), "02": ("meat", "мясо"), "03": ("fish", "рыба"), "04": ("dairy", "молочное"),
+    "08": ("fruit & nuts", "фрукты и орехи"), "09": ("coffee & tea", "кофе и чай"), "10": ("grain", "зерно"),
+    "12": ("oil seeds", "масличные"), "15": ("oils & fats", "масла и жиры"), "17": ("sugar", "сахар"), "18": ("cocoa", "какао"),
+    "22": ("drinks", "напитки"), "23": ("animal feed", "корма"), "24": ("tobacco", "табак"), "25": ("salt & stone", "соль и камень"),
+    "26": ("ores", "руды"), "27": ("oil, gas & coal", "нефть, газ, уголь"), "28": ("inorganic chemicals", "неорг. химия"),
+    "29": ("organic chemicals", "орг. химия"), "30": ("medicines", "лекарства"), "31": ("fertilisers", "удобрения"),
+    "33": ("cosmetics", "косметика"), "38": ("chemical products", "хим. продукты"), "39": ("plastics", "пластик"),
+    "40": ("rubber", "резина"), "44": ("wood", "древесина"), "47": ("pulp", "целлюлоза"), "48": ("paper", "бумага"),
+    "52": ("cotton", "хлопок"), "61": ("clothing", "одежда"), "62": ("clothing", "одежда"), "64": ("shoes", "обувь"),
+    "71": ("gold & jewels", "золото и камни"), "72": ("iron & steel", "чёрные металлы"), "73": ("steel goods", "изделия из стали"),
+    "74": ("copper", "медь"), "75": ("nickel", "никель"), "76": ("aluminium", "алюминий"), "84": ("machinery", "машины и оборудование"),
+    "85": ("electronics", "электроника"), "86": ("railway", "ж/д техника"), "87": ("cars & vehicles", "автомобили"),
+    "88": ("aircraft", "самолёты"), "89": ("ships", "суда"), "90": ("instruments", "приборы"), "91": ("watches", "часы"),
+    "93": ("arms", "оружие"), "94": ("furniture", "мебель"), "95": ("toys", "игрушки"), "99": ("unspecified", "не указано"),
+}
+
+
+def trade_data() -> dict:
+    tp, pr, ar = rd("trade_partners"), rd("trade_products"), rd("trade_areas")
+    if tp.empty:
+        return {}
+    cur = ar[ar.until.isna()] if "until" in ar else ar  # skip expired codes like "Belgium-Luxembourg (...1998)"
+    names = {**dict(zip(ar.iso3, ar.name)), **dict(zip(cur.iso3, cur.name))}
+    tp = tp[tp.partner.str.len() == 3]  # digits = "areas not specified" (e.g. UAE re-exports), shown as such
+    tot = tp.groupby("reporter").agg(value=("value_usd", "sum"), year=("year", "max")).sort_values("value", ascending=False)
+    pick = list(tot.index[:15]) + [h for h in HOME if h in tot.index and h not in tot.index[:15]]
+    rows = []
+    for iso in pick:
+        t = tp[tp.reporter == iso].sort_values("value_usd", ascending=False)
+        prod = pr[pr.reporter == iso].sort_values("value_usd", ascending=False) if not pr.empty else pd.DataFrame()
+        rows.append({"iso3": iso, "name": names.get(iso, iso), "rank": list(tot.index).index(iso) + 1,
+                     "value": float(tot.loc[iso, "value"]), "year": int(tot.loc[iso, "year"]),
+                     "partners": [[p, names.get(p, p), round(100 * v / tot.loc[iso, "value"], 1)]
+                                  for p, v in zip(t.partner[:3], t.value_usd[:3])],
+                     "products": [[h, n, round(100 * v / prod.value_usd.sum(), 1)] for h, n, v in
+                                  zip(prod.hs2[:2], prod["product"][:2], prod.value_usd[:2])] if len(prod) else []})
+    links = tp.sort_values("value_usd", ascending=False).head(15)
+    return {"exporters": len(tot), "links_n": len(tp), "top": rows,
+            "links": [[a, names.get(a, a), b, names.get(b, b), round(v / 1e9, 1), int(y)]
+                      for a, b, v, y in zip(links.reporter, links.partner, links.value_usd, links.year)]}
+
+
+def trade_html(t: dict) -> tuple[str, str]:
+    if not t:
+        return "", ""
+    def cname(iso, fallback):
+        if str(iso).isdigit():
+            return T("not specified", "не указано")
+        en, ru = NAMES.get(iso, (fallback, fallback))
+        return T(en, ru)
+    rows = []
+    for r in t["top"]:
+        partners = ", ".join(f"{cname(p, n)} {s:.0f}%" for p, n, s in r["partners"])
+        prods = ", ".join(f"{T(*HS.get(h, (n[:28], n[:28])))} {s:.0f}%" for h, n, s in r["products"]) or T("coming soon", "скоро")
+        rows.append(f'<tr class="{"home" if r["iso3"] in HOME else ""}"><td><span class="rank">{r["rank"]}</span>{cname(r["iso3"], r["name"])}</td>'
+                    f'<td>{fmt(round(r["value"] / 1e9))}</td><td>{r["year"]}</td>'
+                    f'<td class="list">{partners}</td><td class="list">{prods}</td></tr>')
+    links = [f'<tr><td>{cname(a, an)} → {cname(b, bn)}</td><td>{fmt(round(v))}</td><td>{y}</td></tr>'
+             for a, an, b, bn, v, y in t["links"]]
+    return "\n".join(rows), "\n".join(links)
+
+
 def zones_html(z: dict) -> tuple[str, str]:
     """Rows for the zone-test table (hold / zone / trend per asset) and the 12-month-forward table."""
     if not z:
@@ -346,8 +411,10 @@ def build() -> str:
     world = next((r for r in ctry.get("top", []) if r["iso3"] == "WEOWORLD"), {})
     enrg = energy_data() or snap.get("energy", {})
     mix_head, mix_table, energy_table = energy_html(enrg)
+    trd = trade_data() or snap.get("trade", {})
+    trade_table, links_table = trade_html(trd)
     SNAP.write_text(json.dumps({**{k: int(s[k]) for k in ["facts", "companies", "filings", "news", "news_tickers"]},
-                                "backtest": bt, "zones": zones, "countries": ctry, "energy": enrg}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                "backtest": bt, "zones": zones, "countries": ctry, "energy": enrg, "trade": trd}, ensure_ascii=False, indent=1), encoding="utf-8")
     zone_table, fwd_table = zones_html(zones)
     ns = zones.get("new_summary", {"market": {"n": 0, "drawdown": 0, "return": 0}, "crypto": {"n": 0, "drawdown": 0, "return": 0}})
     tiles = [
@@ -375,6 +442,7 @@ def build() -> str:
         crypto=zone_rows(c, CRYPTO_NAMES, CRYPTO), world=zone_rows(s["world"], WORLD),
         mix_head=mix_head, mix_table=mix_table, energy_table=energy_table, elast=enrg.get("last", ""),
         eprev=(enrg.get("last") or 10) - 10,
+        trade_table=trade_table, links_table=links_table, t_exp=trd.get("exporters", 0), t_links=fmt(trd.get("links_n", 0)),
         zone_table=zone_table, fwd_table=fwd_table, ctry_table=ctry_table, shift_table=shift_table,
         cyear=ctry.get("year", ""), world_gdp=f"{(world.get('gdp') or 0) / 1000:.0f}",
         world_growth=f"{world.get('growth') or 0:.1f}",
@@ -475,6 +543,9 @@ td.px.live::after {{ content: " ●"; color: var(--pos); font-size: 10px; vertic
 .findings > div {{ background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }}
 .findings p {{ margin: 8px 0 0; color: #c3d4e2; font-size: 15px; }}
 table.ctry td:first-child {{ white-space: nowrap; }}
+table.trade td.list {{ text-align: left; font-size: 14px; color: #c3d4e2; min-width: 220px; }}
+table.trade th:nth-child(4), table.trade th:nth-child(5) {{ text-align: left; }}
+html[data-lang="bridge"] td.list .t > .ru {{ display: inline; margin-left: 4px; }}
 .rank {{ display: inline-block; width: 26px; color: var(--muted); font-size: 13px; }}
 tr.home td {{ background: rgba(245,177,76,.08); }}
 tr.world td {{ background: rgba(56,189,248,.08); font-weight: 700; }}
@@ -529,7 +600,7 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
   <div class="wrap">
     <a class="brand" href="#">HORIZONFORGE</a>
     <span class="links">
-      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#countries">[[Countries||Страны]]</a><a href="#energy">[[Energy||Энергия]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
+      <a href="#markets">[[Markets||Рынки]]</a><a href="#test">[[Test||Проверка]]</a><a href="#countries">[[Countries||Страны]]</a><a href="#energy">[[Energy||Энергия]]</a><a href="#trade">[[Trade||Торговля]]</a><a href="#data">[[Data||Данные]]</a><a href="#results">[[Results||Результаты]]</a><a href="#next">[[Roadmap||План]]</a>
     </span>
     <span class="lang" role="group" aria-label="Language">
       <button data-set="ru">RU</button><button data-set="bridge" title="English with Russian hints">RU→EN</button><button data-set="en">EN</button>
@@ -723,6 +794,37 @@ footer {{ padding-block: 36px; color: var(--muted); font-size: 14px; }}
     <p class="honest">[[<b>Where energy flows:</b> in ten years Asia — China, India, Indonesia, Türkiye — added the most, while Europe and Japan use less than before. Ukraine uses half as much as ten years ago — the war.
       The world still gets about four fifths of its energy from oil, coal and gas; wind and solar grow fast but from a small base.||<b>Куда течёт энергия:</b> за десять лет больше всего прибавила Азия — Китай, Индия, Индонезия, Турция, — а Европа и Япония потребляют меньше, чем раньше. Украина — вдвое меньше, чем десять лет назад: война.
       Мир по-прежнему получает около четырёх пятых энергии из нефти, угля и газа; ветер и солнце растут быстро, но с малой базы.]]</p>
+  </div>
+</section>
+
+<section id="trade">
+  <div class="wrap">
+    <h2>[[Trade — the threads between countries||Торговля — нити между странами]]</h2>
+    <p class="intro">[[Who sells what to whom: {t_exp} countries and {t_links} export links from UN Comtrade, each country's latest reported year.
+      These links are the first edges of our map of the world economy.||Кто кому что продаёт: {t_exp} стран и {t_links} экспортных связей из UN Comtrade, по последнему году, за который страна отчиталась.
+      Эти связи — первые рёбра нашей карты мировой экономики.]]</p>
+
+    <h3>[[The 15 largest exporters — plus Switzerland and Ukraine||15 крупнейших экспортёров — и Швейцария с Украиной]]</h3>
+    <div class="table-wrap">
+      <table class="ctry trade">
+        <thead><tr><th>[[Country||Страна]]</th><th>[[Exports, $ bn||Экспорт, млрд $]]</th><th>[[Year||Год]]</th>
+          <th>[[Main buyers||Главные покупатели]]</th><th>[[Main goods||Главные товары]]</th></tr></thead>
+        <tbody>
+{trade_table}
+        </tbody>
+      </table>
+    </div>
+
+    <h3>[[The strongest threads||Самые толстые нити]]</h3>
+    <div class="table-wrap">
+      <table class="ctry">
+        <thead><tr><th>[[Exporter → buyer||Экспортёр → покупатель]]</th><th>[[$ bn a year||млрд $ в год]]</th><th>[[Year||Год]]</th></tr></thead>
+        <tbody>
+{links_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="honest">[[<b>Next:</b> join trade with industries — which sectors in one country feed which sectors in another (OECD input-output tables) — to follow how a change in one place sets others in motion.||<b>Дальше:</b> соединим торговлю с отраслями — какие отрасли одной страны питают какие отрасли другой (межотраслевые таблицы OECD), — чтобы следить, как изменение в одном месте запускает изменения в других.]]</p>
   </div>
 </section>
 

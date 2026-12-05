@@ -1168,5 +1168,558 @@
     "main": "gas"
    }
   ]
+ },
+ "trade": {
+  "exporters": 166,
+  "links_n": 23174,
+  "top": [
+   {
+    "iso3": "CHN",
+    "name": "China",
+    "rank": 1,
+    "value": 3379747834884.0,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      14.8
+     ],
+     [
+      "HKG",
+      "China, Hong Kong SAR",
+      8.1
+     ],
+     [
+      "JPN",
+      "Japan",
+      4.7
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "USA",
+    "name": "USA",
+    "rank": 2,
+    "value": 2018539560258.0,
+    "year": 2023,
+    "partners": [
+     [
+      "CAN",
+      "Canada",
+      17.5
+     ],
+     [
+      "MEX",
+      "Mexico",
+      16.0
+     ],
+     [
+      "CHN",
+      "China",
+      7.3
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "DEU",
+    "name": "Germany",
+    "rank": 3,
+    "value": 1711347089903.584,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      10.0
+     ],
+     [
+      "FRA",
+      "France",
+      7.6
+     ],
+     [
+      "NLD",
+      "Netherlands",
+      7.0
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "NLD",
+    "name": "Netherlands",
+    "rank": 4,
+    "value": 717439625481.5349,
+    "year": 2023,
+    "partners": [
+     [
+      "DEU",
+      "Germany",
+      22.8
+     ],
+     [
+      "BEL",
+      "Belgium",
+      11.8
+     ],
+     [
+      "FRA",
+      "France",
+      8.0
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "JPN",
+    "name": "Japan",
+    "rank": 5,
+    "value": 717216886591.935,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      20.2
+     ],
+     [
+      "CHN",
+      "China",
+      17.6
+     ],
+     [
+      "KOR",
+      "Rep. of Korea",
+      6.5
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "ITA",
+    "name": "Italy",
+    "rank": 6,
+    "value": 676819445789.77,
+    "year": 2023,
+    "partners": [
+     [
+      "DEU",
+      "Germany",
+      11.9
+     ],
+     [
+      "USA",
+      "USA",
+      10.7
+     ],
+     [
+      "FRA",
+      "France",
+      10.2
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "FRA",
+    "name": "France",
+    "rank": 7,
+    "value": 660444716726.366,
+    "year": 2023,
+    "partners": [
+     [
+      "DEU",
+      "Germany",
+      13.7
+     ],
+     [
+      "ITA",
+      "Italy",
+      8.8
+     ],
+     [
+      "BEL",
+      "Belgium",
+      8.0
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "KOR",
+    "name": "Rep. of Korea",
+    "rank": 8,
+    "value": 631775559440.0,
+    "year": 2023,
+    "partners": [
+     [
+      "CHN",
+      "China",
+      19.7
+     ],
+     [
+      "USA",
+      "USA",
+      18.4
+     ],
+     [
+      "VNM",
+      "Viet Nam",
+      8.5
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "MEX",
+    "name": "Mexico",
+    "rank": 9,
+    "value": 595972772664.0,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      79.7
+     ],
+     [
+      "637",
+      "637",
+      3.2
+     ],
+     [
+      "CAN",
+      "Canada",
+      3.0
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "HKG",
+    "name": "China, Hong Kong SAR",
+    "rank": 10,
+    "value": 575044212904.625,
+    "year": 2023,
+    "partners": [
+     [
+      "CHN",
+      "China",
+      57.4
+     ],
+     [
+      "USA",
+      "USA",
+      6.1
+     ],
+     [
+      "IND",
+      "India",
+      3.8
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "ARE",
+    "name": "United Arab Emirates",
+    "rank": 11,
+    "value": 570243959477.163,
+    "year": 2023,
+    "partners": [
+     [
+      "899",
+      "899",
+      50.3
+     ],
+     [
+      "SAU",
+      "Saudi Arabia",
+      5.2
+     ],
+     [
+      "IND",
+      "India",
+      4.4
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "CAN",
+    "name": "Canada",
+    "rank": 12,
+    "value": 567343109046.038,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      77.3
+     ],
+     [
+      "CHN",
+      "China",
+      4.0
+     ],
+     [
+      "JPN",
+      "Japan",
+      2.1
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "GBR",
+    "name": "United Kingdom",
+    "rank": 13,
+    "value": 521187379877.816,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      13.8
+     ],
+     [
+      "DEU",
+      "Germany",
+      7.6
+     ],
+     [
+      "NLD",
+      "Netherlands",
+      7.1
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "SGP",
+    "name": "Singapore",
+    "rank": 14,
+    "value": 475255823599.029,
+    "year": 2023,
+    "partners": [
+     [
+      "CHN",
+      "China",
+      13.8
+     ],
+     [
+      "HKG",
+      "China, Hong Kong SAR",
+      10.6
+     ],
+     [
+      "USA",
+      "USA",
+      9.5
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "IND",
+    "name": "India",
+    "rank": 15,
+    "value": 431411276259.176,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      17.6
+     ],
+     [
+      "ARE",
+      "United Arab Emirates",
+      7.7
+     ],
+     [
+      "NLD",
+      "Netherlands",
+      5.4
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "CHE",
+    "name": "Switzerland",
+    "rank": 17,
+    "value": 419921583860.191,
+    "year": 2023,
+    "partners": [
+     [
+      "USA",
+      "USA",
+      15.0
+     ],
+     [
+      "DEU",
+      "Germany",
+      12.2
+     ],
+     [
+      "CHN",
+      "China",
+      10.8
+     ]
+    ],
+    "products": []
+   },
+   {
+    "iso3": "UKR",
+    "name": "Ukraine",
+    "rank": 61,
+    "value": 36185539498.82,
+    "year": 2023,
+    "partners": [
+     [
+      "POL",
+      "Poland",
+      13.2
+     ],
+     [
+      "ROU",
+      "Romania",
+      10.4
+     ],
+     [
+      "CHN",
+      "China",
+      6.7
+     ]
+    ],
+    "products": []
+   }
+  ],
+  "links": [
+   [
+    "CHN",
+    "China",
+    "USA",
+    "USA",
+    501.2,
+    2023
+   ],
+   [
+    "MEX",
+    "Mexico",
+    "USA",
+    "USA",
+    475.2,
+    2023
+   ],
+   [
+    "CAN",
+    "Canada",
+    "USA",
+    "USA",
+    438.7,
+    2023
+   ],
+   [
+    "USA",
+    "USA",
+    "CAN",
+    "Canada",
+    352.8,
+    2023
+   ],
+   [
+    "HKG",
+    "China, Hong Kong SAR",
+    "CHN",
+    "China",
+    329.9,
+    2023
+   ],
+   [
+    "USA",
+    "USA",
+    "MEX",
+    "Mexico",
+    323.2,
+    2023
+   ],
+   [
+    "ARE",
+    "United Arab Emirates",
+    "899",
+    "899",
+    286.6,
+    2023
+   ],
+   [
+    "CHN",
+    "China",
+    "HKG",
+    "China, Hong Kong SAR",
+    274.5,
+    2023
+   ],
+   [
+    "SAU",
+    "Saudi Arabia",
+    "899",
+    "899",
+    247.4,
+    2023
+   ],
+   [
+    "DEU",
+    "Germany",
+    "USA",
+    "USA",
+    171.6,
+    2023
+   ],
+   [
+    "NLD",
+    "Netherlands",
+    "DEU",
+    "Germany",
+    163.7,
+    2023
+   ],
+   [
+    "CHN",
+    "China",
+    "JPN",
+    "Japan",
+    157.5,
+    2023
+   ],
+   [
+    "CHN",
+    "China",
+    "KOR",
+    "Rep. of Korea",
+    149.0,
+    2023
+   ],
+   [
+    "USA",
+    "USA",
+    "CHN",
+    "China",
+    147.8,
+    2023
+   ],
+   [
+    "JPN",
+    "Japan",
+    "USA",
+    "USA",
+    144.7,
+    2023
+   ]
+  ]
  }
 }
